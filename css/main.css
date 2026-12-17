@@ -64,25 +64,12 @@ h1 {
 	text-align: center;
 	text-decoration: none;
 	text-transform: uppercase;
+	transition: background-color 300ms ease;
 }
 
-.tile:hover {
-	background: var(--orange);
-	/* -webkit-transition: all .3s; */
-	-moz-transition: all .3s;
-	-ms-transition: all .3s;
-	-o-transition: all .3s;
-	transition: all .3s;
+.tile:nth-child(odd) {
+	background: #f2f2f2;
 }
-
-.tile:hover a {
-	color: white;
-	/* -webkit-transition: all .3s; */
-	-moz-transition: all .3s;
-	-ms-transition: all .3s;
-	-o-transition: all .3s;
-	transition: all .3s;
-} 
 
 /* The link covers the whole tile so any click on it plays the sound. */
 .tile a {
@@ -101,29 +88,14 @@ h1 {
 	color: black;
 	text-decoration: none;
 	cursor: pointer;
+	-webkit-tap-highlight-color: transparent;
+	transition: color 300ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.tile:nth-child(odd) {
-	background: #f2f2f2;
-}
-
-.tile:nth-child(odd):hover {
-	background: var(--orange);
-	color: white;
-	/* -webkit-transition: all .3s; */
-	-moz-transition: all .3s;
-	-ms-transition: all .3s;
-	-o-transition: all .3s;
-	transition: all .3s;
-}
-
-.tile:nth-child(odd):hover a {
-	color: white;
-	/* -webkit-transition: all .3s; */
-	-moz-transition: all .3s;
-	-ms-transition: all .3s;
-	-o-transition: all .3s;
-	transition: all .3s;
+/* Press: the label dips to 97%, like pressing a pad, and springs back.
+   Only the link scales; the tile background stays put. */
+.tile a:active {
+	transform: scale(0.97);
 }
 
 /* Sidebar and tiles sit side by side in a flex row, and the tiles wrap in
@@ -226,9 +198,6 @@ footer a {
 	.tile:nth-child(4n+1), .tile:nth-child(4n) {
 		background: #f2f2f2;
 	}
-	.tile:nth-child(n):hover {
-		background: var(--orange);
-	}
 	.tiles {
 		width: 100%;
 	}
@@ -253,6 +222,27 @@ footer a {
 		font-size: 33px;
 		line-height: 30px;
 	}
+}
+
+/* Orange tile, white label: on hover where the device really hovers (on
+   touch screens a tap would leave the tile stuck orange), and while the
+   tile's clip plays (playSound sets .playing). Placed after the phone
+   rules so it beats their checkerboard. */
+@media (hover: hover) and (pointer: fine) {
+	.tiles .tile:hover {
+		background: var(--orange);
+	}
+	.tiles .tile:hover a {
+		color: white;
+	}
+}
+
+.tiles .tile.playing {
+	background: var(--orange);
+}
+
+.tiles .tile.playing a {
+	color: white;
 }
 
 /* Wide screens: a 22.5% sidebar leaves tiles of 310px or more, enough for
@@ -297,8 +287,10 @@ footer a {
    audio. Animations win over inline styles, so switch the idle loop off. */
 .eq.live span { animation: none; }
 
-/* No motion: hold the original artwork. */
+/* No motion: hold the original artwork, and keep tile colour changes
+   but drop the press scale. */
 @media (prefers-reduced-motion: reduce) {
+	.tile a:active { transform: none; }
 	.eq span { animation: none; }
 	.eq span:nth-child(1) { clip-path: inset(31.1143% 0 0 0); }
 	.eq span:nth-child(2) { clip-path: inset(59.6858% 0 0 0); }
