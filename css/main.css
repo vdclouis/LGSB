@@ -17,8 +17,11 @@ html, body, .container, .site {
 	font-family: 'Open Sans';
 }
 
-a:active, a:focus {
-  outline: none;
+/* Keyboard focus: a dark ring inside the tile, shown only when tabbing
+   (not on mouse or touch presses), so it reads on white, grey and orange. */
+.tile button:focus-visible {
+	outline: 3px solid #111;
+	outline-offset: -6px;
 }
 
 h1, h2 {
@@ -71,8 +74,8 @@ h1 {
 	background: #f2f2f2;
 }
 
-/* The link covers the whole tile so any click on it plays the sound. */
-.tile a {
+/* The button covers the whole tile so any click on it plays the sound. */
+.tile button {
 	position: absolute;
 	top: 0;
 	right: 0;
@@ -81,28 +84,34 @@ h1 {
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	margin: 0;
 	padding: 0 10px;
+	border: 0;
+	background: none;
 	font-family: 'Poppins', 'Open Sans', sans-serif;
 	font-weight: 700;
 	font-size: 17px;
+	line-height: inherit;
+	text-transform: uppercase;
 	color: black;
-	text-decoration: none;
 	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
 	-webkit-tap-highlight-color: transparent;
 	transition: color 300ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 /* Press: the label dips to 97%, like pressing a pad, and springs back.
-   Only the link scales; the tile background stays put.
+   Only the button scales; the tile background stays put.
    will-change keeps the label on its own layer at rest too. Tiles sit on
    fractional pixels, and without it the text is snapped to whole pixels at
    rest but not while scaling, so it hopped by a pixel as a press started
    and ended. */
-.tile a {
+.tile button {
 	will-change: transform;
 }
 
-.tile a:active {
+.tile button:active {
 	transform: scale(0.97);
 }
 
@@ -240,7 +249,7 @@ footer a {
 	.tiles .tile:hover {
 		background: var(--orange);
 	}
-	.tiles .tile:hover a {
+	.tiles .tile:hover button {
 		color: white;
 	}
 }
@@ -249,7 +258,7 @@ footer a {
 	background: var(--orange);
 }
 
-.tiles .tile.playing a {
+.tiles .tile.playing button {
 	color: white;
 }
 
@@ -298,7 +307,7 @@ footer a {
 /* No motion: hold the original artwork, and keep tile colour changes
    but drop the press scale. */
 @media (prefers-reduced-motion: reduce) {
-	.tile a:active { transform: none; }
+	.tile button:active { transform: none; }
 	.eq span { animation: none; }
 	.eq span:nth-child(1) { clip-path: inset(31.1143% 0 0 0); }
 	.eq span:nth-child(2) { clip-path: inset(59.6858% 0 0 0); }

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html dir="ltr">
+<html lang="fr" dir="ltr">
 	<head>
 		<!-- seo fashiznit -->
 		<meta charset="utf-8">
@@ -71,8 +71,8 @@
 		  // its first tap; a restart does not pause, so the tile stays lit.
 		  function watchPlaying(sound) {
 		    if (sound.tile !== undefined) return;
-		    var link = document.querySelector('[onclick="playSound(\'' + sound.id + '\')"]');
-		    sound.tile = link ? link.parentNode : null;
+		    var button = document.querySelector('[onclick="playSound(\'' + sound.id + '\')"]');
+		    sound.tile = button ? button.parentNode : null;
 		    if (!sound.tile) return;
 		    sound.addEventListener('play', function () { sound.tile.classList.add('playing'); });
 		    sound.addEventListener('pause', function () { sound.tile.classList.remove('playing'); });
