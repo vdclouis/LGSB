@@ -50,11 +50,15 @@
 				{{ content }}
 			</div>
 		</div>
+		<script src="js/equalizer.js"></script>
 		<script>
 		  // Rewind before playing, so tapping a tile again restarts its clip
 		  // instead of being ignored while the clip is still playing.
 		  function playSound(id) {
 		    var sound = document.getElementById(id);
+		    if (window.equalizer) {
+		      try { window.equalizer.connect(sound); } catch (e) {}
+		    }
 		    sound.currentTime = 0;
 		    sound.play();
 		  }

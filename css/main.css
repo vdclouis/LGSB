@@ -252,6 +252,10 @@ footer a {
 .eq span:nth-child(4) { --bar: #fff; left: 60.0000%; width: 17.1429%; animation-name: eq-4; }
 .eq span:nth-child(5) { --bar: #111; left: 79.4286%; width: 16.8571%; animation-name: eq-5; }
 
+/* While a clip plays, js/equalizer.js sets each column's clip-path from the
+   audio. Animations win over inline styles, so switch the idle loop off. */
+.eq.live span { animation: none; }
+
 /* No motion: hold the original artwork. */
 @media (prefers-reduced-motion: reduce) {
 	.eq span { animation: none; }
