@@ -1,13 +1,28 @@
 /* Brand orange. On wide-gamut (Display P3) screens the same values are
    read as P3, which is more vivid, as in the design file. sRGB screens get
-   the plain hex. */
+   the plain hex.
+   The dark reds are black text set with plus-darker blending over the
+   orange, as in the design: plus-darker subtracts the text's opacity from
+   each channel, so on the flat orange it always gives these colours.
+   Writing them out works in every browser (only Safari has plus-darker). */
 :root {
 	--orange: #ED7839;
+	--dark-80: #210000; /* black at 80%, plus-darker: the name in the title */
+	--dark-60: #540000; /* black at 60%, plus-darker: the player's artist */
+	/* White at 40% and 24% with plus-lighter blending adds that much light
+	   to the orange: the player's dimmed icons and its timeline rail. Only
+	   for browsers without plus-lighter; the others blend for real. */
+	--light-40: #FFDE9F;
+	--light-24: #FFB576;
 }
 
 @media (color-gamut: p3) {
 	:root {
 		--orange: color(display-p3 0.9294 0.4706 0.2235);
+		--dark-80: color(display-p3 0.1294 0 0);
+		--dark-60: color(display-p3 0.3294 0 0);
+		--light-40: color(display-p3 1 0.8706 0.6235);
+		--light-24: color(display-p3 1 0.7106 0.4635);
 	}
 }
 
@@ -30,10 +45,8 @@ h1, h2 {
 	text-transform: uppercase;
 }
 
-/* Title lockup: "Le soundboard" in white over "Laurent Garnier" in 80%
-   black. Black at 80% over the orange looks the same with normal, multiply
-   or plus-darker blending (all leave 20% of the orange), so a plain rgba
-   colour matches the design in every browser. */
+/* Title lockup: "Le soundboard" in white over "Laurent Garnier" in the
+   plus-darker dark red (see :root). */
 header {
 	display: block;
 	margin: 30px auto 0;
@@ -51,7 +64,7 @@ h1 {
 	font-size: 44px;
 	font-weight: 800;
 	line-height: 40px;
-	color: rgba(0, 0, 0, .8);
+	color: var(--dark-80);
 }
 
 .tile {
@@ -130,13 +143,23 @@ h1 {
 	height: 100%;
 }
 
+/* The sidebar stacks head, title and player; the player sits at the
+   bottom, and pushes the sidebar taller rather than overlap on short
+   windows. */
 aside {
 	position: relative;
+	display: flex;
 	flex: none;
+	flex-direction: column;
 	width: 30%;
-	height: 100%;
+	min-height: 100%;
 	background: var(--orange);
 	vertical-align: top;
+}
+
+aside .head,
+aside header {
+	flex: none;
 }
 
 aside .head {
@@ -151,27 +174,333 @@ aside .head img {
 	width: 100%;
 }
 
-footer {
-	position: absolute;
-	bottom: 0px;
-	left: 20px;
-	display: block;
-	padding-bottom: 10px;
-	width: 100px;
+/* It Is What It Is player, at the bottom of the sidebar (js/player.js).
+   Sizes from the design: artist 15px/500 in dark red, set name 17px/400
+   white, times 11px/500, a 2px timeline, and 20px icons (24px play) on a
+   36px gap. Shuffle and volume sit at 40% with plus-lighter blending. */
+.player {
+	flex: none;
+	margin-top: auto;
+	padding: 40px 24px 42px;
 	color: white;
-	text-transform: uppercase;
-	font-weight: 600;
-	font-size: .7em;
+	text-align: center;
+	font-family: 'Poppins', sans-serif;
+	font-weight: 400;
+	text-transform: none;
 }
 
-footer p {
+.player p {
 	margin: 0;
-	padding: 0;
 }
 
-footer a {
-	color: white;
+.player a {
+	color: inherit;
 	text-decoration: none;
+}
+
+.player-artist {
+	font-size: 15px;
+	font-weight: 500;
+	line-height: 21px;
+	color: var(--dark-60);
+}
+
+.player-title {
+	margin-top: 6px !important;
+	overflow: hidden;
+	font-size: 17px;
+	line-height: 24px;
+	letter-spacing: .2px;
+	white-space: nowrap;
+	text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.player a:hover {
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 3px;
+	}
+}
+
+.player-timeline {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 20px;
+}
+
+.player-time {
+	flex: none;
+	min-width: 40px;
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 16px;
+	letter-spacing: .5px;
+	font-variant-numeric: tabular-nums;
+}
+
+.player-time[data-elapsed] {
+	text-align: right;
+}
+
+.player-time[data-duration] {
+	text-align: left;
+}
+
+/* The bar is drawn by two spans; a transparent range input on top does the
+   dragging, clicking and keyboard. */
+.player-bar {
+	position: relative;
+	flex: 1 1 0;
+	min-width: 0;
+	height: 16px;
+}
+
+.player-rail,
+.player-fill {
+	position: absolute;
+	top: 7px;
+	left: 0;
+	width: 100%;
+	height: 2px;
+	background: white;
+	pointer-events: none;
+}
+
+.player-rail {
+	opacity: .24;
+	mix-blend-mode: plus-lighter;
+}
+
+.player-fill {
+	transform: scaleX(var(--progress, 0));
+	transform-origin: left center;
+}
+
+.player input[type="range"] {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	background: none;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.player input[type="range"]::-webkit-slider-runnable-track {
+	height: 100%;
+	background: none;
+}
+
+.player input[type="range"]::-moz-range-track {
+	height: 100%;
+	background: none;
+}
+
+.player input[type="range"]::-webkit-slider-thumb {
+	width: 10px;
+	height: 10px;
+	margin-top: 3px;
+	border: 0;
+	border-radius: 50%;
+	background: white;
+	opacity: 0;
+	transition: opacity 150ms ease;
+	-webkit-appearance: none;
+	appearance: none;
+}
+
+.player input[type="range"]::-moz-range-thumb {
+	width: 10px;
+	height: 10px;
+	border: 0;
+	border-radius: 50%;
+	background: white;
+	opacity: 0;
+	transition: opacity 150ms ease;
+}
+
+.player input[type="range"]:focus-visible {
+	outline: 2px solid #111;
+	outline-offset: 2px;
+}
+
+.player input[type="range"]:focus-visible::-webkit-slider-thumb {
+	opacity: 1;
+}
+
+.player input[type="range"]:focus-visible::-moz-range-thumb {
+	opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.player-bar:hover input[type="range"]::-webkit-slider-thumb {
+		opacity: 1;
+	}
+	.player-bar:hover input[type="range"]::-moz-range-thumb {
+		opacity: 1;
+	}
+}
+
+/* The five icons spread over at most 248px, which gives the design's 36px
+   gaps; in a narrower sidebar (between 600 and 1200px wide windows) the
+   gaps shrink so the row still fits. */
+.player-controls {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	max-width: 248px;
+	margin: 20px auto 0;
+}
+
+/* Icons are 20px (play 24px); the button adds 10px of padding on each side
+   for a bigger target, taken back with a negative margin so the 36px gaps
+   stay as designed. */
+.player-button {
+	position: relative;
+	display: flex;
+	flex: none;
+	margin: -10px;
+	padding: 10px;
+	border: 0;
+	background: none;
+	color: white;
+	cursor: pointer;
+	-webkit-appearance: none;
+	appearance: none;
+	-webkit-tap-highlight-color: transparent;
+	transition: opacity 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.player-button svg {
+	display: block;
+}
+
+.player-button.dim {
+	opacity: .4;
+	mix-blend-mode: plus-lighter;
+}
+
+/* Without plus-lighter, plain 40% and 24% white would look much duller
+   than the design: use the colours the blend gives over the orange. */
+@supports not (mix-blend-mode: plus-lighter) {
+	.player-rail {
+		opacity: 1;
+		background: var(--light-24);
+	}
+	.player-button.dim {
+		opacity: 1;
+		color: var(--light-40);
+	}
+	.player-button.dim[aria-pressed="true"][data-shuffle] {
+		color: white;
+	}
+}
+
+.player-button.dim[aria-pressed="true"][data-shuffle] {
+	opacity: 1;
+}
+
+.player-button:active {
+	transform: scale(0.9);
+}
+
+.player-button:focus-visible {
+	outline: 2px solid #111;
+	outline-offset: -2px;
+	border-radius: 4px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.player-button.dim:hover {
+		opacity: 1;
+	}
+}
+
+.player-play .icon-pause,
+.player.playing .player-play .icon-play,
+.player-volume .icon-muted,
+.player-volume [aria-pressed="true"] .icon-volume {
+	display: none;
+}
+
+.player.playing .player-play .icon-pause,
+.player-volume [aria-pressed="true"] .icon-muted {
+	display: block;
+}
+
+/* Volume: the button mutes; on devices that hover, a slider pops up above
+   it in a darker pill, over the time row. It lines up with the icon's
+   right edge so it stays inside the sidebar, and grows from that corner.
+   (Phones set volume with their own buttons.) */
+.player-volume {
+	position: relative;
+}
+
+.player-volume-pop {
+	position: absolute;
+	bottom: 100%;
+	right: -14px;
+	margin-bottom: 10px; /* meets the top of the button's hit area */
+	display: flex;
+	padding: 8px 14px;
+	border-radius: 999px;
+	background: #D9662B; /* the orange, darker */
+	background: color-mix(in srgb, var(--orange), black 10%);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .14);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(4px) scale(.97);
+	transform-origin: right bottom;
+	transition: opacity 150ms ease-out, transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.player-volume-pop input[type="range"] {
+	position: relative;
+	inset: auto;
+	width: 80px;
+	height: 16px;
+	--level: 1;
+	background:
+		linear-gradient(white, white) left 7px / calc(var(--level) * 100%) 2px no-repeat,
+		linear-gradient(rgba(255, 255, 255, .4), rgba(255, 255, 255, .4)) left 7px / 100% 2px no-repeat;
+}
+
+@media (hover: hover) and (pointer: fine) {
+	.player-volume:hover .player-volume-pop,
+	.player-volume:focus-within .player-volume-pop {
+		opacity: 1;
+		pointer-events: auto;
+		transform: none;
+	}
+}
+
+.player-volume input[type="range"]::-webkit-slider-thumb {
+	opacity: 1;
+}
+
+.player-volume input[type="range"]::-moz-range-thumb {
+	opacity: 1;
+}
+
+/* The SoundCloud embed that plays the shows; it has no visible part. */
+.player-embed {
+	position: absolute;
+	bottom: 0;
+	left: 0;
+	width: 1px;
+	height: 1px;
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.player-button:active { transform: none; }
+	.player-volume-pop { transform: none; }
 }
 
 @media only screen and (max-width: 600px) {
@@ -182,6 +511,7 @@ footer a {
 		display: block;
 		width: 100%;
 		height: auto;
+		min-height: 0;
 	}
 	/* Head on the left, title next to it. */
 	header {
@@ -215,8 +545,9 @@ footer a {
 	.tiles {
 		width: 100%;
 	}
-	footer {
-		position: relative;
+	/* The player goes under the head and title, before the tiles. */
+	.player {
+		padding: 4px 20px 24px;
 	}
 }
 
