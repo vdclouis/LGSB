@@ -53,8 +53,7 @@ h1 {
 
 .tile {
 	position: relative;
-	display: inline-block;
-	margin-right: -4px;
+	flex: none;
 	width: -webkit-calc( 100% / 3 );
 	width: calc( 100% / 3 );
 	height: -webkit-calc( 100% / 5 );
@@ -127,15 +126,26 @@ h1 {
 	transition: all .3s;
 }
 
+/* Sidebar and tiles sit side by side in a flex row, and the tiles wrap in
+   a flex grid. Widths add up exactly, so no gap opens between the sidebar
+   and the tiles or between tiles. (The old inline-block layout hid the
+   space between elements with a -4px margin; the space is a little wider
+   than 4px, which left subpixel slivers at some screen widths.) */
+.site {
+	display: flex;
+}
+
 .tiles {
-	display: inline-block;
-	width: 69.9%;
+	display: flex;
+	flex: 1 1 0;
+	flex-wrap: wrap;
+	min-width: 0;
 	height: 100%;
 }
 
 aside {
-	display: inline-block;
-	margin-right: -4px;
+	position: relative;
+	flex: none;
 	width: 30%;
 	height: 100%;
 	background: var(--orange);
@@ -178,6 +188,9 @@ footer a {
 }
 
 @media only screen and (max-width: 600px) {
+	.site {
+		display: block;
+	}
 	aside {
 		display: block;
 		width: 100%;
@@ -247,9 +260,6 @@ footer a {
 @media only screen and (min-width: 1200px) {
 	aside {
 		width: 22.5%;
-	}
-	.tiles {
-		width: 77.4%;
 	}
 }
 
