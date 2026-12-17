@@ -4,4 +4,5 @@ highlighter: rouge
 exclude: [README.md]
 
 # Where the site is published; used for share links and preview images.
+# Include the full path, e.g. https://lesoundboard.com/ (the trailing slash is optional).
 public_url: https://vdclouis.github.io/LGSB/

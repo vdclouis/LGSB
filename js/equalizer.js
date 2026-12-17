@@ -14,11 +14,26 @@
   var eq = document.querySelector('.eq');
   if (!AudioCtx || reduceMotion || !eq) return;
 
+  // Routing a clip through Web Audio puts it in Web Audio's audio session.
+  // On iOS that session is muted by the ring/silent switch, which a plain
+  // <audio> element is not. Ask for the media-playback session instead
+  // (Safari 16.4+). Older iOS has no way to ask, so there the clips play
+  // unrouted and the bars keep their CSS loop.
+  var ios = /iP(hone|ad|od)/.test(navigator.platform) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (navigator.audioSession) {
+    try { navigator.audioSession.type = 'playback'; } catch (e) {}
+  } else if (ios) {
+    return;
+  }
+
   var bars = eq.querySelectorAll('span');
   var SEGMENTS = 7;
-  // FFT bins for each column, [from, to). With fftSize 512 at 44.1 kHz a bin
-  // is about 86 Hz wide, so the columns cover roughly 85-250 Hz, 250-700 Hz,
-  // 0.7-1.7 kHz, 1.7-4.3 kHz and 4.3-10 kHz.
+  // FFT bins for each column, [from, to). With fftSize 512 a bin is the
+  // sample rate / 512 wide: about 94 Hz at 48 kHz (most devices) and 86 Hz
+  // at 44.1 kHz. At 48 kHz the columns cover roughly 95-280 Hz, 280-750 Hz,
+  // 0.75-1.9 kHz, 1.9-4.7 kHz and 4.7-10.9 kHz. RANGE was measured on the
+  // real clips, so it already accounts for this.
   var BANDS = [[1, 3], [3, 8], [8, 20], [20, 50], [50, 116]];
   // Band level (0-1) that shows one segment, and the level that fills the
   // column. Measured on the 15 clips: the lows are always loud and the highs
@@ -93,8 +108,13 @@
       data = new Uint8Array(analyser.frequencyBinCount);
       analyser.connect(ctx.destination);
     }
-    // Tapping a tile is the user gesture that lets the context start.
-    if (ctx.state === 'suspended') ctx.resume();
+    // Tapping a tile is the user gesture that lets the context start, or
+    // restart: besides 'suspended', Safari reports 'interrupted' after a
+    // phone call or Siri. A routed clip is silent until the context runs.
+    if (ctx.state !== 'running') {
+      var resumed = ctx.resume();
+      if (resumed && resumed.catch) resumed.catch(function () {});
+    }
     if (!sound.eqSource) {
       sound.eqSource = ctx.createMediaElementSource(sound);
       sound.eqSource.connect(analyser);

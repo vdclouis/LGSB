@@ -199,7 +199,6 @@ footer a {
 	}
 	/* Two columns on phones, so the 17px labels have room. */
 	.tile {
-		font-size: .7em;
 		width: 50%;
 	}
 	/* With an odd number of tiles, the last one takes the whole last row. */

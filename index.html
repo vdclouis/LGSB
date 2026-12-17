@@ -7,7 +7,7 @@ published: true
 <div class="tiles">
 {%- for sound in site.data.sounds %}
 	<div class="tile">
-		<button type="button" onclick="playSound('s{{ forloop.index }}')">{{ sound.label }}</button>
+		<button type="button" onclick="playSound('s{{ forloop.index }}', this)"{% if sound.lang %} lang="{{ sound.lang }}"{% endif %}>{{ sound.label }}</button>
 	</div>
 {%- endfor %}
 </div>

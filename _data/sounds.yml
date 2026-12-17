@@ -1,5 +1,7 @@
 # The soundboard's clips, in tile order (left to right, top to bottom).
 # To add one: put the MP3 in audio/ and add an entry here.
+# The page is French; give a label in another language a lang code, so
+# screen readers pronounce it right.
 
 - label: "Le Dancefloor"
   file: dancefloor.mp3
@@ -11,6 +13,7 @@
   file: coqalane.mp3
 - label: "Einsturzende Neubauten"
   file: Einsturzende-Neubauten.mp3
+  lang: de
 - label: "Une fois n'est pas coutume"
   file: coutume.mp3
 - label: "Soyez Curieux!"
@@ -21,6 +24,7 @@
   file: cybernation.mp3
 - label: "Extremely Cool"
   file: extremely-cool.mp3
+  lang: en
 - label: "énorme"
   file: enorme.mp3
 - label: "Cuckundoo"
@@ -29,5 +33,7 @@
   file: petit-cul.mp3
 - label: "It is what it is"
   file: itiswhatitis.mp3
+  lang: en
 - label: "Panorama Bar"
   file: panoramabar.mp3
+  lang: en

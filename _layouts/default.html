@@ -8,18 +8,22 @@
 		<meta name="description" content="Soundboard of DJ Laurent Garnier. Weekly podcast It is what it is.">
 		<meta name="keywords" content="soundboard, laurent, garnier, it is what it is, podcast, le mouv, integral, studios">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
+		{%- comment %} public_url works with or without a trailing slash. {% endcomment -%}
+		{%- assign public_url = site.public_url -%}
+		{%- assign last_char = public_url | slice: -1, 1 -%}
+		{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif %}
 		<!-- facebook og -->
-		<meta property="og:url" content="{{ site.public_url }}">
+		<meta property="og:url" content="{{ public_url }}">
 		<meta property="og:type" content="website">
 		<meta property="og:title" content="Le soundboard de Laurent Garnier">
-		<meta property="og:image" content="{{ site.public_url }}img/opengraph.jpg">
+		<meta property="og:image" content="{{ public_url }}img/opengraph.jpg">
 		<meta property="og:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
 		<!-- twitter card -->
 		<meta name="twitter:card" content="summary">
-		<meta name="twitter:url" content="{{ site.public_url }}">
+		<meta name="twitter:url" content="{{ public_url }}">
 		<meta name="twitter:title" content="Le soundboard de Laurent Garnier">
 		<meta name="twitter:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
-		<meta name="twitter:image" content="{{ site.public_url }}img/opengraph.jpg">
+		<meta name="twitter:image" content="{{ public_url }}img/opengraph.jpg">
 		<meta name="twitter:site" content="@integralstudios">
 		<meta name="twitter:creator" content="@laurentgarnier">
 		<!-- icons: linked explicitly, so they work under /LGSB/ and not only at a domain root -->
@@ -61,21 +65,26 @@
 		<script>
 		  // Rewind before playing, so tapping a tile again restarts its clip
 		  // instead of being ignored while the clip is still playing.
-		  function playSound(id) {
+		  function playSound(id, button) {
 		    var sound = document.getElementById(id);
 		    if (window.equalizer) {
 		      try { window.equalizer.connect(sound); } catch (e) {}
 		    }
-		    watchPlaying(sound);
+		    watchPlaying(sound, button);
 		    sound.currentTime = 0;
-		    sound.play();
+		    var playing = sound.play();
+		    // A clip that can't play (missing file, blocked) just stays quiet.
+		    if (playing && playing.catch) {
+		      playing.catch(function () {
+		        if (sound.tile) sound.tile.classList.remove('playing');
+		      });
+		    }
 		  }
 
 		  // Keep a tile orange while its clip plays. Each clip is hooked up on
 		  // its first tap; a restart does not pause, so the tile stays lit.
-		  function watchPlaying(sound) {
-		    if (sound.tile !== undefined) return;
-		    var button = document.querySelector('[onclick="playSound(\'' + sound.id + '\')"]');
+		  function watchPlaying(sound, button) {
+		    if (sound.tile) return;
 		    sound.tile = button ? button.parentNode : null;
 		    if (!sound.tile) return;
 		    sound.addEventListener('play', function () { sound.tile.classList.add('playing'); });
