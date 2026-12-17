@@ -14,23 +14,28 @@ h1, h2 {
 	text-transform: uppercase;
 }
 
+/* Title lockup: "Le soundboard" in white over "Laurent Garnier" in 80%
+   black. Black at 80% over the orange looks the same with normal, multiply
+   or plus-darker blending (all leave 20% of the orange), so a plain rgba
+   colour matches the design in every browser. */
 header {
-	display: inline-block;
-	margin-left: calc( 50% - (176px / 2) );
-	margin-left: -webkit-calc( 50% - (176px / 2) );
-}
-
-h1 {
-	text-decoration: none;
+	display: block;
+	margin: 30px auto 0;
+	text-align: center;
+	font-family: 'Poppins', 'Open Sans', sans-serif;
 }
 
 h2 {
-	font-size: 1.2em;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 33px;
 }
 
-h1 span {
-	color: black;
-	font-size: 1.03em;
+h1 {
+	font-size: 44px;
+	font-weight: 800;
+	line-height: 40px;
+	color: rgba(0, 0, 0, .8);
 }
 
 .tile {
@@ -50,7 +55,7 @@ h1 span {
 }
 
 .tile:hover {
-	background: rgb(243,113,41);
+	background: #ED7839;
 	/* -webkit-transition: all .3s; */
 	-moz-transition: all .3s;
 	-ms-transition: all .3s;
@@ -78,6 +83,9 @@ h1 span {
 	align-items: center;
 	justify-content: center;
 	padding: 0 10px;
+	font-family: 'Poppins', 'Open Sans', sans-serif;
+	font-weight: 700;
+	font-size: 17px;
 	color: black;
 	text-decoration: none;
 	cursor: pointer;
@@ -88,7 +96,7 @@ h1 span {
 }
 
 .tile:nth-child(odd):hover {
-	background: rgb(243,113,41);
+	background: #ED7839;
 	color: white;
 	/* -webkit-transition: all .3s; */
 	-moz-transition: all .3s;
@@ -117,7 +125,7 @@ aside {
 	margin-right: -4px;
 	width: 30%;
 	height: 100%;
-	background: rgb(243,113,41);
+	background: #ED7839;
 	vertical-align: top;
 }
 
@@ -162,33 +170,41 @@ footer a {
 		width: 100%;
 		height: auto;
 	}
+	/* Head on the left, title next to it. */
 	header {
 		display: inline-block;
 		margin: 0;
+		text-align: left;
+		vertical-align: middle;
 	}
 	aside .head {
 		display: inline-block;
 		margin: 0;
 		padding: 20px;
 		width: 100px;
-		vertical-align: top;
+		vertical-align: middle;
 	}
+	/* Two columns on phones, so the 17px labels have room. */
 	.tile {
 		font-size: .7em;
+		width: 50%;
+	}
+	/* With an odd number of tiles, the last one takes the whole last row. */
+	.tile:last-child:nth-child(odd) {
+		width: 100%;
+	}
+	/* Keep the checkerboard: in two columns, grey is tiles 1, 4, 5, 8, 9… */
+	.tile:nth-child(odd) {
+		background: white;
+	}
+	.tile:nth-child(4n+1), .tile:nth-child(4n) {
+		background: #f2f2f2;
+	}
+	.tile:nth-child(n):hover {
+		background: #ED7839;
 	}
 	.tiles {
 		width: 100%;
-	}
-	h1, h2 {
-		display: inline-block;
-		vertical-align: top;
-	}
-	h1 {
-		margin-top: 50px;
-	}
-	h2 {
-		margin-top: 55px;
-		padding-left: 0;
 	}
 	footer {
 		position: relative;
@@ -199,17 +215,17 @@ footer a {
 	aside {
 		height: auto;
 	}
-	aside .head {
-		vertical-align: top;
+}
+
+/* Narrow phones: scale the title lockup down so it fits beside the head. */
+@media only screen and (max-width: 380px) {
+	h2 {
+		font-size: 18px;
+		line-height: 25px;
 	}
-	header {
-		display: inline-block;
-		margin-top: 20px;
-	}
-	h1, h2 {
-		display: block;
-		margin: 0;
-		padding: 0;
+	h1 {
+		font-size: 33px;
+		line-height: 30px;
 	}
 }
 
