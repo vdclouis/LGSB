@@ -1,3 +1,16 @@
+/* Brand orange. On wide-gamut (Display P3) screens the same values are
+   read as P3, which is more vivid, as in the design file. sRGB screens get
+   the plain hex. */
+:root {
+	--orange: #ED7839;
+}
+
+@media (color-gamut: p3) {
+	:root {
+		--orange: color(display-p3 0.9294 0.4706 0.2235);
+	}
+}
+
 html, body, .container, .site {
 	height: 100%;
 	font-weight: 800;
@@ -55,7 +68,7 @@ h1 {
 }
 
 .tile:hover {
-	background: #ED7839;
+	background: var(--orange);
 	/* -webkit-transition: all .3s; */
 	-moz-transition: all .3s;
 	-ms-transition: all .3s;
@@ -96,7 +109,7 @@ h1 {
 }
 
 .tile:nth-child(odd):hover {
-	background: #ED7839;
+	background: var(--orange);
 	color: white;
 	/* -webkit-transition: all .3s; */
 	-moz-transition: all .3s;
@@ -125,7 +138,7 @@ aside {
 	margin-right: -4px;
 	width: 30%;
 	height: 100%;
-	background: #ED7839;
+	background: var(--orange);
 	vertical-align: top;
 }
 
@@ -201,7 +214,7 @@ footer a {
 		background: #f2f2f2;
 	}
 	.tile:nth-child(n):hover {
-		background: #ED7839;
+		background: var(--orange);
 	}
 	.tiles {
 		width: 100%;
