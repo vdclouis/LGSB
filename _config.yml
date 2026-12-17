@@ -1,3 +1,7 @@
 name: Le Soundboard Laurent Garnier
-markdown: redcarpet
-pygments: true
+markdown: kramdown
+highlighter: rouge
+exclude: [README.md]
+
+# Where the site is published; used for share links and preview images.
+public_url: https://vdclouis.github.io/LGSB/
