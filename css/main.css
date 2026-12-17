@@ -14,7 +14,7 @@
 html, body, .container, .site {
 	height: 100%;
 	font-weight: 800;
-	font-family: 'Open Sans';
+	font-family: 'Poppins', sans-serif;
 }
 
 /* Keyboard focus: a dark ring inside the tile, shown only when tabbing
@@ -38,7 +38,7 @@ header {
 	display: block;
 	margin: 30px auto 0;
 	text-align: center;
-	font-family: 'Poppins', 'Open Sans', sans-serif;
+	font-family: 'Poppins', sans-serif;
 }
 
 h2 {
@@ -57,9 +57,7 @@ h1 {
 .tile {
 	position: relative;
 	flex: none;
-	width: -webkit-calc( 100% / 3 );
 	width: calc( 100% / 3 );
-	height: -webkit-calc( 100% / 5 );
 	height: calc( 100% / 5 );
 	background: white;
 	color: #111;
@@ -88,7 +86,7 @@ h1 {
 	padding: 0 10px;
 	border: 0;
 	background: none;
-	font-family: 'Poppins', 'Open Sans', sans-serif;
+	font-family: 'Poppins', sans-serif;
 	font-weight: 700;
 	font-size: 17px;
 	line-height: inherit;
@@ -271,9 +269,10 @@ footer a {
 }
 
 /* Equalizer bars on top of the head.
-   Geometry and colours match img/tete-fallback@2x.png (bar area 350x160
-   at 2x): five columns (white, black, black, white, black) about 59px
-   wide on a 67px pitch, up to 7 segments 15px tall on a ~23.3px pitch.
+   Geometry and colours match the original artwork, tete-fallback@2x.png
+   (removed; see git history), whose bar area is 350x160 at 2x: five
+   columns (white, black, black, white, black) about 59px wide on a 67px
+   pitch, up to 7 segments 15px tall on a ~23.3px pitch.
    Each column is 7 segments tall and clipped from the top in whole
    segments, like an LED meter. The clip edge sits in the middle of the
    gap between segments, not on the next segment's edge, so rounding
