@@ -242,12 +242,14 @@ footer a {
 	}
 }
 
+/* Wide screens: a 22.5% sidebar leaves tiles of 310px or more, enough for
+   the longest label on one line. */
 @media only screen and (min-width: 1200px) {
 	aside {
-		width: 20%;
+		width: 22.5%;
 	}
 	.tiles {
-		width: 79.9%;
+		width: 77.4%;
 	}
 }
 
