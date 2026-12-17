@@ -5,97 +5,17 @@ published: true
 ---
 
 <div class="tiles">
+{%- for sound in site.data.sounds %}
 	<div class="tile">
-		<button type="button" onclick="playSound('s1')">Le Dancefloor</button>
+		<button type="button" onclick="playSound('s{{ forloop.index }}')">{{ sound.label }}</button>
 	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s2')">Génialisime</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s3')">ByeBye</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s4')">Passer du coq à l'âne</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s5')">Einsturzende Neubauten</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s6')">Une fois n'est pas coutume</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s7')">Soyez Curieux!</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s8')">Haha</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s9')">La Cybernation</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s10')">Extremely Cool</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s11')">énorme</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s12')">Cuckundoo</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s13')">Petit Cul</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s14')">It is what it is</button>
-	</div>
-	<div class="tile">
-		<button type="button" onclick="playSound('s15')">Panorama Bar</button>
-	</div>
+{%- endfor %}
 </div>
 
 <div class="data">
-	<audio preload="auto" id="s1">
-		<source src="audio/dancefloor.mp3" type="audio/mpeg">
+{%- for sound in site.data.sounds %}
+	<audio preload="auto" id="s{{ forloop.index }}">
+		<source src="audio/{{ sound.file }}" type="audio/mpeg">
 	</audio>
-	<audio preload="auto" id="s2">
-		<source src="audio/genialisime.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s3">
-		<source src="audio/byebye.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s4">
-		<source src="audio/coqalane.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s5">
-		<source src="audio/Einsturzende-Neubauten.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s6">
-		<source src="audio/coutume.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s7">
-		<source src="audio/soyezcurieux.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s8">
-		<source src="audio/haha.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s9">
-		<source src="audio/cybernation.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s10">
-		<source src="audio/extremely-cool.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s11">
-		<source src="audio/enorme.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s12">
-		<source src="audio/cuckundoo.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s13">
-		<source src="audio/petit-cul.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s14">
-		<source src="audio/itiswhatitis.mp3" type="audio/mpeg">
-	</audio>
-	<audio preload="auto" id="s15">
-		<source src="audio/panoramabar.mp3" type="audio/mpeg">
-	</audio>
+{%- endfor %}
 </div>
