@@ -117,11 +117,16 @@ aside {
 	vertical-align: top;
 }
 
-aside img {
+aside .head {
 	display: block;
 	margin: 0 auto;
 	padding-top: 20px;
 	width: 175px;
+}
+
+aside .head img {
+	display: block;
+	width: 100%;
 }
 
 footer {
@@ -157,7 +162,7 @@ footer a {
 		display: inline-block;
 		margin: 0;
 	}
-	aside img {
+	aside .head {
 		display: inline-block;
 		margin: 0;
 		padding: 20px;
@@ -190,7 +195,7 @@ footer a {
 	aside {
 		height: auto;
 	}
-	aside img {
+	aside .head {
 		vertical-align: top;
 	}
 	header {
@@ -211,4 +216,147 @@ footer a {
 	.tiles {
 		width: 79.9%;
 	}
+}
+
+/* Equalizer bars on top of the head.
+   Geometry and colours match img/tete-fallback@2x.png (bar area 350x160
+   at 2x): five columns (white, black, black, white, black) about 59px
+   wide on a 67px pitch, up to 7 segments 15px tall on a ~23.3px pitch.
+   Each column is 7 segments tall and clipped from the top in whole
+   segments, like an LED meter.
+   Rhythm: 120 BPM, one 4/4 bar per 2s loop, in sixteenth-note steps.
+   Every column jumps on each beat and falls back over the next three
+   sixteenths. Beats 1 and 3 hit the original artwork's shape. */
+.eq {
+	position: relative;
+	padding-top: 45.7143%; /* 160 / 350 */
+}
+
+.eq span {
+	position: absolute;
+	bottom: 3.125%;   /* 5 / 160: gap between bars and the head */
+	height: 101.875%; /* 7 segment pitches: 163 / 160 */
+	background: repeating-linear-gradient(to top, var(--bar) 0, var(--bar) 9.2%, transparent 9.2%, transparent 14.2857%);
+	animation: 2s steps(1, end) infinite;
+}
+
+.eq span:nth-child(1) { --bar: #fff; left: 2.5714%; width: 16.8571%; animation-name: eq-1; }
+.eq span:nth-child(2) { --bar: #111; left: 21.7143%; width: 16.8571%; animation-name: eq-2; }
+.eq span:nth-child(3) { --bar: #111; left: 40.8571%; width: 16.8571%; animation-name: eq-3; }
+.eq span:nth-child(4) { --bar: #fff; left: 60.0000%; width: 17.1429%; animation-name: eq-4; }
+.eq span:nth-child(5) { --bar: #111; left: 79.4286%; width: 16.8571%; animation-name: eq-5; }
+
+/* No motion: hold the original artwork. */
+@media (prefers-reduced-motion: reduce) {
+	.eq span { animation: none; }
+	.eq span:nth-child(1) { clip-path: inset(28.5714% 0 0 0); }
+	.eq span:nth-child(2) { clip-path: inset(57.1429% 0 0 0); }
+	.eq span:nth-child(3) { clip-path: inset(0.0000% 0 0 0); }
+	.eq span:nth-child(4) { clip-path: inset(28.5714% 0 0 0); }
+	.eq span:nth-child(5) { clip-path: inset(57.1429% 0 0 0); }
+}
+
+/* 5 4 3 2 4 3 2 1 5 4 3 2 4 3 2 1 */
+@keyframes eq-1 {
+	0% { clip-path: inset(28.5714% 0 0 0); }
+	6.25% { clip-path: inset(42.8571% 0 0 0); }
+	12.5% { clip-path: inset(57.1429% 0 0 0); }
+	18.75% { clip-path: inset(71.4286% 0 0 0); }
+	25% { clip-path: inset(42.8571% 0 0 0); }
+	31.25% { clip-path: inset(57.1429% 0 0 0); }
+	37.5% { clip-path: inset(71.4286% 0 0 0); }
+	43.75% { clip-path: inset(85.7143% 0 0 0); }
+	50% { clip-path: inset(28.5714% 0 0 0); }
+	56.25% { clip-path: inset(42.8571% 0 0 0); }
+	62.5% { clip-path: inset(57.1429% 0 0 0); }
+	68.75% { clip-path: inset(71.4286% 0 0 0); }
+	75% { clip-path: inset(42.8571% 0 0 0); }
+	81.25% { clip-path: inset(57.1429% 0 0 0); }
+	87.5% { clip-path: inset(71.4286% 0 0 0); }
+	93.75% { clip-path: inset(85.7143% 0 0 0); }
+	100% { clip-path: inset(28.5714% 0 0 0); }
+}
+
+/* 3 2 1 1 3 2 1 1 3 2 1 1 3 2 1 1 */
+@keyframes eq-2 {
+	0% { clip-path: inset(57.1429% 0 0 0); }
+	6.25% { clip-path: inset(71.4286% 0 0 0); }
+	12.5% { clip-path: inset(85.7143% 0 0 0); }
+	18.75% { clip-path: inset(85.7143% 0 0 0); }
+	25% { clip-path: inset(57.1429% 0 0 0); }
+	31.25% { clip-path: inset(71.4286% 0 0 0); }
+	37.5% { clip-path: inset(85.7143% 0 0 0); }
+	43.75% { clip-path: inset(85.7143% 0 0 0); }
+	50% { clip-path: inset(57.1429% 0 0 0); }
+	56.25% { clip-path: inset(71.4286% 0 0 0); }
+	62.5% { clip-path: inset(85.7143% 0 0 0); }
+	68.75% { clip-path: inset(85.7143% 0 0 0); }
+	75% { clip-path: inset(57.1429% 0 0 0); }
+	81.25% { clip-path: inset(71.4286% 0 0 0); }
+	87.5% { clip-path: inset(85.7143% 0 0 0); }
+	93.75% { clip-path: inset(85.7143% 0 0 0); }
+	100% { clip-path: inset(57.1429% 0 0 0); }
+}
+
+/* 7 6 5 4 6 5 4 3 7 6 5 4 6 5 4 3 */
+@keyframes eq-3 {
+	0% { clip-path: inset(0.0000% 0 0 0); }
+	6.25% { clip-path: inset(14.2857% 0 0 0); }
+	12.5% { clip-path: inset(28.5714% 0 0 0); }
+	18.75% { clip-path: inset(42.8571% 0 0 0); }
+	25% { clip-path: inset(14.2857% 0 0 0); }
+	31.25% { clip-path: inset(28.5714% 0 0 0); }
+	37.5% { clip-path: inset(42.8571% 0 0 0); }
+	43.75% { clip-path: inset(57.1429% 0 0 0); }
+	50% { clip-path: inset(0.0000% 0 0 0); }
+	56.25% { clip-path: inset(14.2857% 0 0 0); }
+	62.5% { clip-path: inset(28.5714% 0 0 0); }
+	68.75% { clip-path: inset(42.8571% 0 0 0); }
+	75% { clip-path: inset(14.2857% 0 0 0); }
+	81.25% { clip-path: inset(28.5714% 0 0 0); }
+	87.5% { clip-path: inset(42.8571% 0 0 0); }
+	93.75% { clip-path: inset(57.1429% 0 0 0); }
+	100% { clip-path: inset(0.0000% 0 0 0); }
+}
+
+/* 5 4 3 2 4 3 2 1 5 4 3 2 4 3 2 1 */
+@keyframes eq-4 {
+	0% { clip-path: inset(28.5714% 0 0 0); }
+	6.25% { clip-path: inset(42.8571% 0 0 0); }
+	12.5% { clip-path: inset(57.1429% 0 0 0); }
+	18.75% { clip-path: inset(71.4286% 0 0 0); }
+	25% { clip-path: inset(42.8571% 0 0 0); }
+	31.25% { clip-path: inset(57.1429% 0 0 0); }
+	37.5% { clip-path: inset(71.4286% 0 0 0); }
+	43.75% { clip-path: inset(85.7143% 0 0 0); }
+	50% { clip-path: inset(28.5714% 0 0 0); }
+	56.25% { clip-path: inset(42.8571% 0 0 0); }
+	62.5% { clip-path: inset(57.1429% 0 0 0); }
+	68.75% { clip-path: inset(71.4286% 0 0 0); }
+	75% { clip-path: inset(42.8571% 0 0 0); }
+	81.25% { clip-path: inset(57.1429% 0 0 0); }
+	87.5% { clip-path: inset(71.4286% 0 0 0); }
+	93.75% { clip-path: inset(85.7143% 0 0 0); }
+	100% { clip-path: inset(28.5714% 0 0 0); }
+}
+
+/* 3 2 1 1 3 2 1 1 3 2 1 1 2 1 1 1 */
+@keyframes eq-5 {
+	0% { clip-path: inset(57.1429% 0 0 0); }
+	6.25% { clip-path: inset(71.4286% 0 0 0); }
+	12.5% { clip-path: inset(85.7143% 0 0 0); }
+	18.75% { clip-path: inset(85.7143% 0 0 0); }
+	25% { clip-path: inset(57.1429% 0 0 0); }
+	31.25% { clip-path: inset(71.4286% 0 0 0); }
+	37.5% { clip-path: inset(85.7143% 0 0 0); }
+	43.75% { clip-path: inset(85.7143% 0 0 0); }
+	50% { clip-path: inset(57.1429% 0 0 0); }
+	56.25% { clip-path: inset(71.4286% 0 0 0); }
+	62.5% { clip-path: inset(85.7143% 0 0 0); }
+	68.75% { clip-path: inset(85.7143% 0 0 0); }
+	75% { clip-path: inset(71.4286% 0 0 0); }
+	81.25% { clip-path: inset(85.7143% 0 0 0); }
+	87.5% { clip-path: inset(85.7143% 0 0 0); }
+	93.75% { clip-path: inset(85.7143% 0 0 0); }
+	100% { clip-path: inset(57.1429% 0 0 0); }
 }
