@@ -93,7 +93,15 @@ h1 {
 }
 
 /* Press: the label dips to 97%, like pressing a pad, and springs back.
-   Only the link scales; the tile background stays put. */
+   Only the link scales; the tile background stays put.
+   will-change keeps the label on its own layer at rest too. Tiles sit on
+   fractional pixels, and without it the text is snapped to whole pixels at
+   rest but not while scaling, so it hopped by a pixel as a press started
+   and ended. */
+.tile a {
+	will-change: transform;
+}
+
 .tile a:active {
 	transform: scale(0.97);
 }
