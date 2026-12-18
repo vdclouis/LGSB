@@ -16,7 +16,8 @@
 // - It tells the equalizer above the head (js/equalizer.js) where the show
 //   is and how loud it gets, so the bars dance to it.
 // - The title row names the show, then after a few seconds the track
-//   playing in it; the old name blurs away as the new one rises in.
+//   playing in it (the show's name stays through its intro); the old name
+//   blurs away as the new one rises in.
 //   Clicking the track opens the show's tracklist. The shows' descriptions
 //   list their tracks but not when they play, so the start times in
 //   data/iiwii-tracks.json are estimates, made by tools/iiwii-tracks from
@@ -72,14 +73,15 @@
   var tracklists = null;  // promise of data/iiwii-tracks.json
   var showKey = null;     // the current show's SoundCloud path
   var tracks = null;      // its tracks: [start in seconds, artist, title]
-  var trackIndex = -1;    // the one under the playhead
+  var trackIndex = -1;    // the one under the playhead; -1 in the intro
   var activeSlot = 0;     // the title slot in view; the other is hidden
   var show = {            // the show named in the title row
     text: ui.slots[0].textContent.trim(),
     href: ui.showLink.href
   };
   var showSince = 0;      // when its name went up
-  var trackShown = false; // the title row names the track, not the show
+  var nameHeld = false;   // ...and has been up long enough to give way
+  var shownTrack = -1;    // the track the title row names; -1: the show
   var revealTimer;
 
   // Pass news about the show to the equalizer, if it runs.
@@ -152,7 +154,8 @@
     show = { text: text, title: title, href: href || show.href };
     ui.showLink.href = show.href;
     clearTimeout(revealTimer);
-    trackShown = false;
+    nameHeld = false;
+    shownTrack = -1;
     showSince = Date.now();
     setTitle(showName(), true);
   }
@@ -177,27 +180,36 @@
     return button;
   }
 
-  // After the show's name has been up a moment, name its track instead.
+  // The title row names the track under the playhead once the show's name
+  // has been up a moment, and the show again during its intro.
+  function updateTitle(animate) {
+    var want = nameHeld ? trackIndex : -1;
+    if (want === shownTrack) return;
+    shownTrack = want;
+    setTitle(want < 0 ? showName() : trackName(want), animate);
+  }
+
   function revealTrack() {
-    if (!tracks || trackShown || trackIndex < 0) return;
-    trackShown = true;
-    setTitle(trackName(trackIndex), true);
+    nameHeld = true;
+    updateTitle(true);
   }
 
   // The track under the playhead: while scrubbing too, so the title says
-  // where a release would land.
+  // where a release would land. Before the first track starts, none: the
+  // show opens with a jingle and Laurent's words.
   function renderTrack(ms) {
     if (!tracks) return;
-    var i = 0;
+    var i = -1;
     while (i + 1 < tracks.length && tracks[i + 1][0] * 1000 <= ms) i++;
-    if (i === trackIndex) return;
-    trackIndex = i;
-    var items = ui.tracks.children;
-    for (var k = 0; k < items.length; k++) {
-      if (k === i) items[k].setAttribute('aria-current', 'true');
-      else items[k].removeAttribute('aria-current');
+    if (i !== trackIndex) {
+      trackIndex = i;
+      var items = ui.tracks.children;
+      for (var k = 0; k < items.length; k++) {
+        if (k === i) items[k].setAttribute('aria-current', 'true');
+        else items[k].removeAttribute('aria-current');
+      }
     }
-    if (trackShown) setTitle(trackName(i), !seeking);
+    updateTitle(!seeking);
   }
 
   // Show the tracks of the show at this SoundCloud path, if it has any.
@@ -206,7 +218,6 @@
     showKey = key;
     tracks = null;
     trackIndex = -1;
-    trackShown = false;
     clearTimeout(revealTimer);
     showTracklist(false);
     if (!tracklists) {

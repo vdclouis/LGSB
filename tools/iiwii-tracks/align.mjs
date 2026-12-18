@@ -45,6 +45,9 @@ export function dipsOf(samples, duration) {
   }).filter(d => d.end - d.start >= 4 && d.start > 20 && d.end < duration - 20);
 }
 
+const INTRO_TYPICAL = 45; // s: the jingle and a few words
+const INTRO_MAX = 300;    // s: the latest the first track may start
+
 export function align(tracks, samples, duration, opts = {}) {
   const N = tracks.length;
   if (!N) return null;
@@ -67,10 +70,15 @@ export function align(tracks, samples, duration, opts = {}) {
     const exp = r * e[i], sd = known[i] ? 0.22 * exp + 20 : 0.5 * exp;
     const z = (L - exp) / sd; return 0.5 * z * z;
   };
+  // The first track comes after the show's intro: a jingle of about 33 s,
+  // then usually Laurent talking, which shows as a dip ending when the
+  // music starts. So it may start at any candidate in the first few
+  // minutes; one before the jingle ends costs a lot, a long intro a little.
+  const introCost = t => t < 30 ? 2 : t <= INTRO_TYPICAL ? 0 : 0.5 * ((t - INTRO_TYPICAL) / 120) ** 2;
   // best[i][c]: best score with track i starting at candidate c.
   const best = Array.from({ length: N }, () => new Float64Array(C).fill(-Infinity));
   const from = Array.from({ length: N }, () => new Int32Array(C).fill(-1));
-  best[0][0] = 0;
+  for (let c = 0; c < C && cands[c].t <= INTRO_MAX; c++) best[0][c] = cands[c].s * bonus - introCost(cands[c].t);
   for (let i = 1; i < N; i++) {
     for (let c = 1; c < C; c++) {
       const bc = cands[c].s * bonus;
