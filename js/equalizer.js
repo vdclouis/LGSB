@@ -14,6 +14,12 @@
 //
 // A clip wins over the show. With nothing playing, the CSS idle loop runs.
 //
+// Others can follow the bars with equalizer.listen(fn): fn gets each
+// frame's segments per column (five numbers, 1-7), and null once nothing
+// plays. js/favicon.js uses it to animate the tab's icon. Browsers stop
+// animation frames in a hidden tab, where the icon matters most, so while
+// the tab is hidden and someone listens the bars tick on a timer instead.
+//
 // People who prefer reduced motion keep the still artwork. Browsers without
 // Web Audio play clips unrouted, and the bars only follow the show.
 (function () {
@@ -54,8 +60,12 @@
   var IDLE_AFTER = 250;
   // The groove for the show, in beats per minute.
   var BPM = 124;
+  // Ticks per second while the tab is hidden. Browsers may slow timers in
+  // a background tab (Chrome: to once a second), less so while it plays.
+  var HIDDEN_FPS = 15;
 
-  var ctx, analyser, data, frame, last, quietSince;
+  var ctx, analyser, data, frame, timer, running, last, quietSince;
+  var listeners = [];
   var shown = [0, 0, 0, 0, 0];
   var show = { audible: false, position: 0, at: 0, duration: 0, loudness: null };
 
@@ -130,11 +140,38 @@
     });
   }
 
-  function stop() {
+  // A listener that throws mustn't stop the bars: report it and go on.
+  function tell(levels) {
+    for (var i = 0; i < listeners.length; i++) {
+      try {
+        listeners[i](levels);
+      } catch (e) {
+        setTimeout(function () { throw e; });
+      }
+    }
+  }
+
+  // The next frame: an animation frame, or a timer in a hidden tab.
+  function next() {
+    if (document.hidden && listeners.length) {
+      timer = setTimeout(function () { timer = null; draw(performance.now()); }, 1000 / HIDDEN_FPS);
+    } else {
+      frame = requestAnimationFrame(draw);
+    }
+  }
+
+  function cancel() {
     cancelAnimationFrame(frame);
-    frame = null;
+    clearTimeout(timer);
+    frame = timer = null;
+  }
+
+  function stop() {
+    cancel();
+    running = false;
     eq.classList.remove('live');
     for (var i = 0; i < bars.length; i++) bars[i].style.clipPath = '';
+    tell(null);
   }
 
   function draw(now) {
@@ -147,14 +184,17 @@
       source === 'show' ? showTargets(now) : [1, 1, 1, 1, 1];
 
     var settled = true;
+    var levels = [];
     for (var i = 0; i < bars.length; i++) {
       var target = Math.max(1, Math.min(SEGMENTS, targets[i]));
       // Rise at once, fall at a steady rate, like a meter with peak release.
       shown[i] = target >= shown[i] ? target : Math.max(target, shown[i] - FALL * dt);
       var n = Math.max(1, Math.round(shown[i]));
       bars[i].style.clipPath = inset(n);
+      levels.push(n);
       if (n > 1) settled = false;
     }
+    tell(levels);
 
     if (source) {
       quietSince = null;
@@ -162,16 +202,28 @@
       quietSince = quietSince || now;
       if (now - quietSince > IDLE_AFTER) return stop();
     }
-    frame = requestAnimationFrame(draw);
+    next();
   }
 
   function run() {
-    if (frame) return;
+    if (running) return;
+    running = true;
     eq.classList.add('live');
     last = null;
     quietSince = null;
     shown = [0, 0, 0, 0, 0];
-    frame = requestAnimationFrame(draw);
+    next();
+  }
+
+  // Switch between animation frames and the timer as the tab hides or shows.
+  document.addEventListener('visibilitychange', function () {
+    if (!running) return;
+    cancel();
+    next();
+  });
+
+  function listen(fn) {
+    listeners.push(fn);
   }
 
   // A clip is about to play: route it through the analyser.
@@ -235,5 +287,5 @@
     if (show.audible) run();
   }
 
-  window.equalizer = { connect: connect, show: setShow };
+  window.equalizer = { connect: connect, show: setShow, listen: listen };
 })();
