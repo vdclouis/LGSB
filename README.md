@@ -33,7 +33,7 @@ Shared links show a card: the head under its equalizer and the title, on
 orange. Every platform shows the still; Messages, Discord and Telegram play
 the video instead, with the bars running the equalizer's loop. Both are
 made from `tools/og-video/card.html`, so after changing the head, the
-title or the equalizer, remake them with Node 18 or later, Google Chrome
+title or the equalizer, remake them with Node 20 or later, Google Chrome
 and ffmpeg:
 
 ```bash
