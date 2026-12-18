@@ -566,9 +566,43 @@
   }
   ui.next.addEventListener('click', function () { skip(ui.next, 'next', next); });
   ui.prev.addEventListener('click', function () { skip(ui.prev, 'prev', previous); });
+  // Shuffle re-shuffles its icon on every tap, on and off: the tails
+  // slide until the arrows run straight, the heads reach 2.2 units
+  // forward, then the arrows cross back (520 ms, the strong ease-in-out).
+  // A tap during the move lets it finish rather than restart it.
+  var reshuffling = 0;
+  function bezier(x) {   // cubic-bezier(0.77, 0, 0.175, 1)
+    function at(t, a, b) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
+    var lo = 0, hi = 1, t = x;
+    for (var k = 0; k < 20; k++) { t = (lo + hi) / 2; if (at(t, 0.77, 0.175) < x) lo = t; else hi = t; }
+    return at(t, 0, 1);
+  }
+  function shaft(tail, head, reach) {
+    return 'M1.67,' + tail.toFixed(2) + ' L4,' + tail.toFixed(2) + ' L13.5,' + head + ' L' + (15.6 + reach).toFixed(2) + ',' + head;
+  }
+  function reshuffle() {
+    if (reshuffling || calm.matches) return;
+    var icon = ui.shuffle.querySelector('.player-shuffle');
+    var a = icon.querySelector('.a'), b = icon.querySelector('.b');
+    var gap = icon.querySelector('.gap'), heads = icon.querySelector('.heads');
+    var start = performance.now();
+    function frame(now) {
+      var u = Math.min(1, (now - start) / 520);
+      var out = Math.sin(Math.PI * bezier(u));   // 0, to 1 at straight, back to 0
+      var reach = 2.2 * out;
+      var pathA = shaft(15.15 - 9.53 * out, 5.62, reach);
+      a.setAttribute('d', pathA);
+      gap.setAttribute('d', pathA);
+      b.setAttribute('d', shaft(4.8 + 9.5 * out, 14.3, reach));
+      heads.setAttribute('transform', 'translate(' + reach.toFixed(2) + ' 0)');
+      reshuffling = u < 1 ? requestAnimationFrame(frame) : 0;
+    }
+    reshuffling = requestAnimationFrame(frame);
+  }
   ui.shuffle.addEventListener('click', function () {
     shuffle = !shuffle;
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
+    reshuffle();
   });
   ui.mute.addEventListener('click', function () {
     if (muted) {
