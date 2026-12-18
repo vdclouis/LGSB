@@ -1,7 +1,8 @@
 // Step 2: fetch each show's waveform (about 1,800 loudness samples) into work/waves.json.
 import fs from 'fs';
 import path from 'path';
-process.chdir(path.join(path.dirname(new URL(import.meta.url).pathname), 'work'));
+import { fileURLToPath } from 'url';
+process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), 'work'));
 const shows = JSON.parse(fs.readFileSync('shows.json', 'utf8'));
 const waves = fs.existsSync('waves.json') ? JSON.parse(fs.readFileSync('waves.json', 'utf8')) : {};
 for (const s of shows) {

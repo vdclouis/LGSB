@@ -48,6 +48,7 @@
   };
 
   var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
+  var MAX_FAILURES = 10;    // shows in a row that won't play before giving up
   var SHOW_NAME_FOR = 3000; // ms the show's name stays up before its track
   var TRACK_FOR = 30000;    // ms a track's name stays up before a break...
   var BREAK_FOR = 5000;     // ...in which the show's name comes back
@@ -56,6 +57,7 @@
   var ready = false;
   var playing = false;
   var userPaused = false;
+  var failures = 0;      // shows in a row that wouldn't play
   var season = 0;        // index into seasons
   var index = 0;         // show index within the season's playlist
   var counts = {};       // season index -> number of shows
@@ -151,7 +153,9 @@
     ui.fill.style.setProperty('--progress', progress);
     if (!seeking) ui.seek.value = Math.round(progress * 1000);
     ui.seek.setAttribute('aria-valuetext', clock(shownMs, hours) + ' sur ' + clock(durationMs, hours));
-    renderTrack(shownMs);
+    // Mid-skip the playhead is back at 0 but the show is still the old one:
+    // leave its names alone until the new show arrives.
+    if (!landing) renderTrack(shownMs);
   }
 
   // Put a new name in a line, unless it already shows it (key). It goes
@@ -227,6 +231,10 @@
   function updateTitle(animate) {
     var want = nameHeld && !(nameBreak && !seeking) ? trackIndex : -1;
     if (want === shownTrack) return;
+    // Not while the row is pointed at or has keyboard focus: a track name
+    // can't take focus, so swapping a focused link for one would drop it.
+    // The row catches up when they leave (releaseTitle).
+    if (holdingTitle() && !seeking) return;
     shownTrack = want;
     setTitle(want, animate);
   }
@@ -260,9 +268,14 @@
     cycle();
   }
   calm.addEventListener('change', endBreak);
+  function releaseTitle() {
+    // On focusout the focus hasn't moved yet: look once it has.
+    setTimeout(function () { updateTitle(true); }, 0);
+  }
   [ui.artistRow, ui.titleRow].forEach(function (row) {
     row.addEventListener('pointerenter', function () { hovering = true; });
-    row.addEventListener('pointerleave', function () { hovering = false; });
+    row.addEventListener('pointerleave', function () { hovering = false; releaseTitle(); });
+    row.addEventListener('focusout', releaseTitle);
   });
 
   // The track under the playhead: while scrubbing too, so the title says
@@ -349,6 +362,10 @@
   function refreshSound(tries) {
     tries = tries || 0;
     clearTimeout(refreshTimer);
+    // Between a skip and its show starting, the embed may report another
+    // show: at the end of a show in shuffle mode it moves on to the next
+    // one in the playlist by itself. The jump's own play reads the show.
+    if (landing) return;
     widget.getCurrentSoundIndex(function (i) { index = i || 0; });
     widget.getCurrentSound(function (sound) {
       if (!sound || !sound.title) {
@@ -392,8 +409,10 @@
   // few shows and ignores play for a later one until that show's details
   // have arrived, so wait for them (a few hundred ms) before playing.
   var jumpId = 0;
+  var landing = false; // a skip is on its way (refreshSound waits)
   function jump(move) {
     var id = ++jumpId;
+    landing = true;
     move();
     positionMs = 0;
     render();
@@ -406,14 +425,17 @@
           setTimeout(start, 200);
           return;
         }
+        landing = false;
         widget.seekTo(0);
         widget.play();
+        refreshSound();
       });
     })();
   }
 
   function loadSeason(s, then) {
     season = (s + seasons.length) % seasons.length;
+    ready = false; // until onReady has counted its shows
     afterLoad = then || null;
     positionMs = 0;
     render();
@@ -433,6 +455,7 @@
   // one in the embed; i = -1 means its last show, 'random' any show.
   function go(s, i) {
     s = (s + seasons.length) % seasons.length;
+    landing = true; // also through a season load, until jump plays
     var pick = function () {
       var n = counts[season] || 1;
       var target = i === 'random' ? Math.floor(Math.random() * n) : i < 0 ? n - 1 : Math.min(i, n - 1);
@@ -504,6 +527,7 @@
     });
     widget.bind(SC.Widget.Events.PAUSE, function () { setPlaying(false); });
     widget.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
+      if (e.currentPosition > 0) failures = 0;
       positionMs = e.currentPosition;
       render();
       tellEqualizer({ position: positionMs });
@@ -516,13 +540,16 @@
       else remember();
     });
     // A show that won't play (removed, blocked in this country): skip it.
+    // After a run of them (the sets blocked where the visitor is, say),
+    // give up rather than cycle through every season for ever.
     widget.bind(SC.Widget.Events.ERROR, function () {
-      if (!userPaused) setTimeout(next, 500);
+      if (userPaused || ++failures > MAX_FAILURES) return;
+      setTimeout(next, 500);
     });
   }
 
   // Try to start on arrival; if the browser blocks sound, start on the
-  // visitor's first click, tap or key press, unless they paused.
+  // visitor's first click, tap, Enter or Space, unless they paused.
   var triedAutoplay = false;
   function autoplay() {
     if (triedAutoplay) return;
@@ -531,7 +558,9 @@
     setTimeout(function () {
       if (playing || userPaused) return;
       var events = ['pointerdown', 'keydown'];
-      var begin = function () {
+      var begin = function (e) {
+        // Moving around with Tab or the arrows isn't asking for sound.
+        if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         events.forEach(function (type) { document.removeEventListener(type, begin, true); });
         if (!playing && !userPaused) widget.play();
       };
@@ -604,6 +633,7 @@
   }
   ui.shuffle.addEventListener('click', function () {
     shuffle = !shuffle;
+    if (shuffle) history = []; // previous retraces only the shuffled shows
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
     reshuffle();
   });

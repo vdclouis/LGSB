@@ -3,10 +3,11 @@
 // with names in title case (casing.mjs).
 import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 import { parse } from './parse.mjs';
 import { align } from './align.mjs';
 import { titleCase } from './casing.mjs';
-const here = path.dirname(new URL(import.meta.url).pathname);
+const here = path.dirname(fileURLToPath(import.meta.url));
 const read = f => JSON.parse(fs.readFileSync(path.join(here, 'work', f), 'utf8'));
 const shows = read('shows.json'), waves = read('waves.json'), lengths = read('lengths.json');
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();

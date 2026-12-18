@@ -1,7 +1,8 @@
 // Look up each track's length on Deezer's public search. Resumable: results go to lengths.json.
 import fs from 'fs';
 import path from 'path';
-process.chdir(path.join(path.dirname(new URL(import.meta.url).pathname), 'work'));
+import { fileURLToPath } from 'url';
+process.chdir(path.join(path.dirname(fileURLToPath(import.meta.url)), 'work'));
 import { parse } from './parse.mjs';
 const shows = JSON.parse(fs.readFileSync('shows.json', 'utf8'));
 const cache = fs.existsSync('lengths.json') ? JSON.parse(fs.readFileSync('lengths.json', 'utf8')) : {};
