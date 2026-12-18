@@ -37,6 +37,7 @@
   var canvas = document.createElement('canvas');
   canvas.width = canvas.height = 32;
   var g = canvas.getContext('2d');
+  if (!g) return;
   var drawn = '', lastAt = 0;
 
   function setIcon(href) {

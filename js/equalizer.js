@@ -140,8 +140,15 @@
     });
   }
 
+  // A listener that throws mustn't stop the bars: report it and go on.
   function tell(levels) {
-    for (var i = 0; i < listeners.length; i++) listeners[i](levels);
+    for (var i = 0; i < listeners.length; i++) {
+      try {
+        listeners[i](levels);
+      } catch (e) {
+        setTimeout(function () { throw e; });
+      }
+    }
   }
 
   // The next frame: an animation frame, or a timer in a hidden tab.
