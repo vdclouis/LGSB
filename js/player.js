@@ -15,11 +15,13 @@
 //   through, and back in when it ends.
 // - It tells the equalizer above the head (js/equalizer.js) where the show
 //   is and how loud it gets, so the bars dance to it.
-// - Under the show's title it names the track playing, and lists the show's
-//   tracks. The shows' descriptions list their tracks but not when they
-//   play, so the start times in data/iiwii-tracks.json are estimates, made
-//   by tools/iiwii-tracks from each track's length and the show's waveform
-//   (dips where Laurent talks between tracks, steps in loudness).
+// - The title row names the show, then after a few seconds the track
+//   playing in it; the old name blurs away as the new one rises in.
+//   Clicking the track opens the show's tracklist. The shows' descriptions
+//   list their tracks but not when they play, so the start times in
+//   data/iiwii-tracks.json are estimates, made by tools/iiwii-tracks from
+//   each track's length and the show's waveform (dips where Laurent talks
+//   between tracks, steps in loudness).
 (function () {
   var seasons = window.IIWII_SEASONS || [];
   var root = document.querySelector('.player');
@@ -27,7 +29,8 @@
 
   var $ = function (selector) { return root.querySelector(selector); };
   var ui = {
-    title: $('.player-title a'),
+    slots: root.querySelectorAll('.player-title-slot'),
+    showLink: $('[data-show-link]'),
     elapsed: $('[data-elapsed]'),
     duration: $('[data-duration]'),
     fill: $('.player-fill'),
@@ -39,14 +42,12 @@
     shuffle: $('[data-shuffle]'),
     mute: $('[data-mute]'),
     volume: $('[data-volume]'),
-    track: $('[data-track]'),
-    trackNumber: $('[data-track-number]'),
-    trackName: $('[data-track-name]'),
     tracklist: $('#player-tracklist'),
     tracks: $('[data-tracklist]')
   };
 
   var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
+  var SHOW_NAME_FOR = 3000; // ms the show's name stays up before its track
 
   var widget;
   var ready = false;
@@ -72,6 +73,14 @@
   var showKey = null;     // the current show's SoundCloud path
   var tracks = null;      // its tracks: [start in seconds, artist, title]
   var trackIndex = -1;    // the one under the playhead
+  var activeSlot = 0;     // the title slot in view; the other is hidden
+  var show = {            // the show named in the title row
+    text: ui.slots[0].textContent.trim(),
+    href: ui.showLink.href
+  };
+  var showSince = 0;      // when its name went up
+  var trackShown = false; // the title row names the track, not the show
+  var revealTimer;
 
   // Pass news about the show to the equalizer, if it runs.
   function tellEqualizer(state) {
@@ -108,24 +117,87 @@
     renderTrack(shownMs);
   }
 
-  // The track under the playhead: while scrubbing too, so the line says
-  // where a release would land.
+  // Put a new name in the title row. It goes into the hidden slot, which
+  // rises into view as the other blurs away (css/main.css); without
+  // animate, as while scrubbing, the swap is instant.
+  function setTitle(node, animate) {
+    var outgoing = ui.slots[activeSlot];
+    var incoming = ui.slots[1 - activeSlot];
+    var hadFocus = outgoing.contains(document.activeElement);
+    incoming.replaceChildren(node);
+    incoming.className = 'player-title-slot' + (animate ? ' enter' : '');
+    outgoing.className = 'player-title-slot ' + (animate ? 'leave' : 'gone');
+    incoming.inert = false;
+    incoming.removeAttribute('aria-hidden');
+    outgoing.inert = true;
+    outgoing.setAttribute('aria-hidden', 'true');
+    activeSlot = 1 - activeSlot;
+    if (hadFocus) node.focus({ preventScroll: true });
+  }
+
+  // The show's name, linking to it on SoundCloud.
+  function showName() {
+    var link = document.createElement('a');
+    link.href = show.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.lang = 'en';
+    link.title = show.title || '';
+    link.textContent = show.text;
+    return link;
+  }
+
+  function setShow(text, title, href) {
+    if (text === show.text && href === show.href) return;
+    show = { text: text, title: title, href: href || show.href };
+    ui.showLink.href = show.href;
+    clearTimeout(revealTimer);
+    trackShown = false;
+    showSince = Date.now();
+    setTitle(showName(), true);
+  }
+
+  // A track, ARTIST – title, as a button that opens the tracklist.
   function trackLabel(t) {
     return t[2] ? t[1] + ' – ' + t[2] : t[1];
   }
+  function trackName(i) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'player-title-track';
+    button.title = 'Estimé d’après la tracklist de l’émission';
+    button.setAttribute('aria-controls', 'player-tracklist');
+    button.setAttribute('aria-expanded', String(!ui.tracklist.hidden));
+    button.innerHTML = '<span class="player-title-track-name"></span>' +
+      '<svg class="player-title-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    button.firstChild.textContent = trackLabel(tracks[i]);
+    button.addEventListener('click', function () {
+      showTracklist(ui.tracklist.hidden);
+    });
+    return button;
+  }
+
+  // After the show's name has been up a moment, name its track instead.
+  function revealTrack() {
+    if (!tracks || trackShown || trackIndex < 0) return;
+    trackShown = true;
+    setTitle(trackName(trackIndex), true);
+  }
+
+  // The track under the playhead: while scrubbing too, so the title says
+  // where a release would land.
   function renderTrack(ms) {
     if (!tracks) return;
     var i = 0;
     while (i + 1 < tracks.length && tracks[i + 1][0] * 1000 <= ms) i++;
     if (i === trackIndex) return;
     trackIndex = i;
-    ui.trackNumber.textContent = ('0' + (i + 1)).slice(-2);
-    ui.trackName.textContent = trackLabel(tracks[i]);
     var items = ui.tracks.children;
     for (var k = 0; k < items.length; k++) {
       if (k === i) items[k].setAttribute('aria-current', 'true');
       else items[k].removeAttribute('aria-current');
     }
+    if (trackShown) setTitle(trackName(i), !seeking);
   }
 
   // Show the tracks of the show at this SoundCloud path, if it has any.
@@ -134,7 +206,8 @@
     showKey = key;
     tracks = null;
     trackIndex = -1;
-    ui.track.hidden = true;
+    trackShown = false;
+    clearTimeout(revealTimer);
     showTracklist(false);
     if (!tracklists) {
       tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
@@ -157,14 +230,15 @@
         item.appendChild(button);
         ui.tracks.appendChild(item);
       });
-      ui.track.hidden = false;
       renderTrack(seeking ? ui.seek.value / 1000 * durationMs : positionMs);
+      revealTimer = setTimeout(revealTrack, Math.max(0, SHOW_NAME_FOR - (Date.now() - showSince)));
     });
   }
 
   function showTracklist(open) {
     ui.tracklist.hidden = !open;
-    ui.track.setAttribute('aria-expanded', String(open));
+    var button = ui.slots[activeSlot].querySelector('.player-title-track');
+    if (button) button.setAttribute('aria-expanded', String(open));
     if (!open) return;
     var current = ui.tracks.children[trackIndex];
     if (current) current.scrollIntoView({ block: 'nearest' });
@@ -218,9 +292,7 @@
         if (tries < 20) refreshTimer = setTimeout(function () { refreshSound(tries + 1); }, 500);
         return;
       }
-      ui.title.textContent = displayTitle(sound.title);
-      ui.title.title = sound.title;
-      if (sound.permalink_url) ui.title.href = sound.permalink_url;
+      setShow(displayTitle(sound.title), sound.title, sound.permalink_url);
       durationMs = sound.full_duration || sound.duration || durationMs;
       loadTracks((sound.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, ''));
       render();
@@ -457,10 +529,6 @@
     userPaused = false;
     if (!playing) widget.play();
   }
-
-  ui.track.addEventListener('click', function () {
-    showTracklist(ui.tracklist.hidden);
-  });
 
   ui.seek.addEventListener('input', function () {
     seeking = true;

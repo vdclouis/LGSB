@@ -205,14 +205,74 @@ aside .head img {
 	color: var(--dark-60);
 }
 
+/* The title row: the show's name, then the track playing in it. Two
+   slots stacked in one line: when the name changes, the old one lifts and
+   blurs away while the new one rises from below into focus. js/player.js
+   sets enter/leave; "gone" hides a slot without motion (while scrubbing). */
 .player-title {
+	position: relative;
+	height: 24px;
 	margin-top: 6px !important;
-	overflow: hidden;
 	font-size: 17px;
 	line-height: 24px;
 	letter-spacing: .2px;
+}
+
+.player-title-slot {
+	position: absolute;
+	top: -8px;
+	right: 0;
+	left: 0;
+	display: flex;
+	justify-content: center;
+	padding: 8px 4px; /* room for the blur and a focus ring */
+	overflow: hidden;
+}
+
+.player-title-slot > a,
+.player-title-track {
+	min-width: 0;
+	max-width: 100%;
+	overflow: hidden;
 	white-space: nowrap;
 	text-overflow: ellipsis;
+}
+
+.player-title-slot.gone,
+.player-title-slot.leave {
+	opacity: 0;
+	pointer-events: none;
+}
+
+.player-title-slot.enter {
+	animation: player-title-in 640ms cubic-bezier(0.23, 1, 0.32, 1) 140ms both;
+}
+
+.player-title-slot.leave {
+	animation: player-title-out 300ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+@keyframes player-title-in {
+	from { opacity: 0; transform: translateY(12px); filter: blur(8px); }
+}
+
+@keyframes player-title-out {
+	from { opacity: 1; transform: none; filter: none; }
+	to { opacity: 0; transform: translateY(-6px); filter: blur(4px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.player-title-slot.enter { animation: player-title-fade-in 200ms ease both; }
+	.player-title-slot.leave { animation: player-title-fade-out 150ms ease both; }
+}
+
+@keyframes player-title-fade-in {
+	from { opacity: 0; }
+}
+
+@keyframes player-title-fade-out {
+	from { opacity: 1; }
+	to { opacity: 0; }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -223,31 +283,38 @@ aside .head img {
 	}
 }
 
-/* The track playing now, under the set name: its number in the artist's
-   dark red, then ARTIST – title. It opens the show's tracklist. */
-.player-track {
-	display: flex;
+/* The track: ARTIST – title, estimated from the show's tracklist, and a
+   small chevron; it opens the tracklist. */
+.player-title-track {
+	display: inline-flex;
 	align-items: center;
-	justify-content: center;
 	gap: 6px;
-	max-width: 100%;
-	margin: 4px auto 0;
-	padding: 2px 4px;
+	padding: 0 2px;
 	border: 0;
 	border-radius: 4px;
 	background: none;
 	color: inherit;
 	font: inherit;
-	font-size: 13px;
-	line-height: 18px;
+	letter-spacing: inherit;
 	cursor: pointer;
 }
 
-.player-track[hidden] {
-	display: none;
+.player-title-track-name {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
-.player-track-number,
+.player-title-chevron {
+	flex: none;
+	color: var(--dark-60);
+	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.player-title-track[aria-expanded="true"] .player-title-chevron {
+	transform: rotate(180deg);
+}
+
 .player-tracklist-number,
 .player-tracklist-time {
 	flex: none;
@@ -256,23 +323,7 @@ aside .head img {
 	font-variant-numeric: tabular-nums;
 }
 
-.player-track-name {
-	min-width: 0;
-	overflow: hidden;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
-.player-track-chevron {
-	flex: none;
-	transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.player-track[aria-expanded="true"] .player-track-chevron {
-	transform: rotate(180deg);
-}
-
-.player-track:focus-visible,
+.player-title-track:focus-visible,
 .player-tracklist button:focus-visible {
 	outline: 2px solid #111;
 	outline-offset: -2px;
@@ -338,7 +389,7 @@ aside .head img {
 }
 
 @media (hover: hover) and (pointer: fine) {
-	.player-track:hover .player-track-name,
+	.player-title-track:hover .player-title-track-name,
 	.player-tracklist button:hover .player-tracklist-name {
 		text-decoration: underline;
 		text-decoration-thickness: 1px;
