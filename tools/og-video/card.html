@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<!-- The link preview card, 1200x630: the head under its equalizer on the
+     left, the title on the right, on the site's orange. capture.mjs films
+     it (the bars run the site's own idle loop, css/main.css) and takes the
+     still. Uses the site's own stylesheet and head, so it follows them. -->
+<html lang="fr">
+<head>
+	<meta charset="utf-8">
+	<link rel="stylesheet" href="../../css/normalize.css">
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@700;800&display=block">
+	<link rel="stylesheet" href="../../css/main.css">
+	<style>
+		html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
+		/* sRGB, as the video and JPEG are, not the P3 the site may use. */
+		.card {
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			gap: 64px;
+			width: 1200px;
+			height: 630px;
+			background: #ED7839;
+		}
+		/* The head as on the site (.eq over tete@2x.png), 1.9x its 175px. */
+		.head { flex: none; width: 332px; }
+		.head img { display: block; width: 100%; }
+		/* The site's title lockup, scaled up 2.1x. */
+		header { margin: 0; text-align: left; }
+		h2 { font-size: 50px; line-height: 70px; }
+		h1 { font-size: 104px; line-height: 92px; }
+	</style>
+</head>
+<body>
+	<div class="card">
+		<div class="head">
+			<div class="eq"><span></span><span></span><span></span><span></span><span></span></div>
+			<img src="../../img/tete@2x.png" alt="">
+		</div>
+		<header>
+			<h2>Le soundboard</h2>
+			<h1>Laurent <br> Garnier</h1>
+		</header>
+	</div>
+</body>
+</html>

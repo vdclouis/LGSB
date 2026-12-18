@@ -1,0 +1,9 @@
+{
+  "name": "lgsb-og-video",
+  "private": true,
+  "description": "Makes the link preview video and still: see capture.mjs",
+  "type": "module",
+  "devDependencies": {
+    "playwright": "^1.66.1"
+  }
+}
