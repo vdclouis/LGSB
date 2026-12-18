@@ -531,16 +531,42 @@ aside .head img {
 	}
 }
 
-.player-play .icon-pause,
-.player.playing .player-play .icon-play,
 .player-volume .icon-muted,
 .player-volume [aria-pressed="true"] .icon-volume {
 	display: none;
 }
 
-.player.playing .player-play .icon-pause,
 .player-volume [aria-pressed="true"] .icon-muted {
 	display: block;
+}
+
+/* Play and pause sit on top of each other and crossfade: the new icon
+   grows from half size out of a blur as the old one shrinks into one, so
+   it reads as one icon changing. Transitions, so a quick second tap turns
+   the swap around from wherever it is. */
+.player-play {
+	display: grid;
+}
+
+.player-play svg {
+	grid-area: 1 / 1;
+	transition:
+		opacity 180ms cubic-bezier(0.23, 1, 0.32, 1),
+		transform 180ms cubic-bezier(0.23, 1, 0.32, 1),
+		filter 180ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.player-play .icon-pause,
+.player.showing-pause .player-play .icon-play {
+	opacity: 0;
+	transform: scale(.5);
+	filter: blur(4px);
+}
+
+.player.showing-pause .player-play .icon-pause {
+	opacity: 1;
+	transform: none;
+	filter: none;
 }
 
 /* Volume: the button mutes; on devices that hover, a slider pops up above
@@ -611,6 +637,7 @@ aside .head img {
 
 @media (prefers-reduced-motion: reduce) {
 	.player-button:active { transform: none; }
+	.player-play svg { transition: opacity 150ms ease; transform: none !important; filter: none !important; }
 	.player input[type="range"]::-webkit-slider-thumb { transition: opacity 150ms ease; }
 	.player input[type="range"]::-moz-range-thumb { transition: opacity 150ms ease; }
 	.player-volume-pop { transform: none; }

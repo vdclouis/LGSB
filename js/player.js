@@ -302,6 +302,8 @@
     playing = value;
     if (changed) endBreak();
     root.classList.toggle('playing', value);
+    clearTimeout(iconTimer);
+    showPause(value);
     ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
     tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
   }
@@ -532,8 +534,18 @@
   }
 
   // Controls.
+  // The icon answers the tap at once: SoundCloud can take up to a second
+  // to say it's playing. If it hasn't said so in a few seconds (a blocked
+  // or failed play), the icon goes back to what's true.
+  var iconTimer;
+  function showPause(on) {
+    root.classList.toggle('showing-pause', on);
+  }
   ui.play.addEventListener('click', function () {
     if (!widget) return;
+    showPause(!playing);
+    clearTimeout(iconTimer);
+    iconTimer = setTimeout(function () { showPause(playing); }, 4000);
     userPaused = playing;
     if (playing) widget.pause();
     else widget.play();
