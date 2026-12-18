@@ -16,8 +16,9 @@
 // - It tells the equalizer above the head (js/equalizer.js) where the show
 //   is and how loud it gets, so the bars dance to it.
 // - The title row names the show, then after a few seconds the track
-//   playing in it (the show's name stays through its intro); the old name
-//   blurs away as the new one rises in. Like a car radio's RDS display,
+//   playing in it, the track's artist taking Laurent Garnier's place above
+//   (the show's name stays through its intro); the old name blurs away as
+//   the new one rises in. Like a car radio's RDS display,
 //   the show's name comes back for a few seconds now and then.
 //   The shows' descriptions
 //   list their tracks but not when they play, so the start times in
@@ -31,8 +32,8 @@
 
   var $ = function (selector) { return root.querySelector(selector); };
   var ui = {
+    artistRow: $('.player-artist'),
     titleRow: $('.player-title'),
-    slots: root.querySelectorAll('.player-title-slot'),
     elapsed: $('[data-elapsed]'),
     duration: $('[data-duration]'),
     fill: $('.player-fill'),
@@ -75,11 +76,20 @@
   var showKey = null;     // the current show's SoundCloud path
   var tracks = null;      // its tracks: [start in seconds, artist, title]
   var trackIndex = -1;    // the one under the playhead; -1 in the intro
-  var activeSlot = 0;     // the title slot in view; the other is hidden
+  // The two lines that swap: the artist (Laurent Garnier, or the track's
+  // artist) and the title (the show, or the track's title). Each has two
+  // slots, the one in view and a hidden one the next name goes into.
+  function line(el) {
+    return { el: el, slots: el.querySelectorAll('.player-slot'), active: 0, key: null };
+  }
+  var lines = { artist: line(ui.artistRow), title: line(ui.titleRow) };
+  var laurent = lines.artist.slots[0].firstElementChild.cloneNode(true);
   var show = {            // the show named in the title row
-    text: ui.slots[0].textContent.trim(),
-    href: ui.slots[0].querySelector('a').href
+    text: lines.title.slots[0].textContent.trim(),
+    href: lines.title.slots[0].querySelector('a').href
   };
+  lines.artist.key = 'laurent';
+  lines.title.key = 'show:' + show.href;
   var showSince = 0;      // when its name went up
   var nameHeld = false;   // ...and has been up long enough to give way
   var shownTrack = -1;    // the track the title row names; -1: the show
@@ -124,22 +134,35 @@
     renderTrack(shownMs);
   }
 
-  // Put a new name in the title row. It goes into the hidden slot, which
-  // rises into view as the other blurs away (css/main.css); without
-  // animate, as while scrubbing, the swap is instant.
-  function setTitle(node, animate) {
-    var outgoing = ui.slots[activeSlot];
-    var incoming = ui.slots[1 - activeSlot];
+  // Put a new name in a line, unless it already shows it (key). It goes
+  // into the hidden slot, which rises into view as the other blurs away
+  // (css/main.css); without animate, as while scrubbing, the swap is
+  // instant.
+  function swap(l, key, node, animate) {
+    if (key === l.key) return;
+    l.key = key;
+    var outgoing = l.slots[l.active];
+    var incoming = l.slots[1 - l.active];
     var hadFocus = outgoing.contains(document.activeElement);
     incoming.replaceChildren(node);
-    incoming.className = 'player-title-slot' + (animate ? ' enter' : '');
-    outgoing.className = 'player-title-slot ' + (animate ? 'leave' : 'gone');
+    incoming.className = 'player-slot' + (animate ? ' enter' : '');
+    outgoing.className = 'player-slot ' + (animate ? 'leave' : 'gone');
     incoming.inert = false;
     incoming.removeAttribute('aria-hidden');
     outgoing.inert = true;
     outgoing.setAttribute('aria-hidden', 'true');
-    activeSlot = 1 - activeSlot;
+    l.active = 1 - l.active;
     if (hadFocus) node.focus({ preventScroll: true });
+  }
+
+  // Name the show (i < 0: Laurent Garnier and the show) or track i (its
+  // artist and title).
+  function setTitle(i, animate) {
+    var t = i < 0 ? null : tracks[i];
+    if (t && t[2]) swap(lines.artist, 'track:' + t[1], trackPart(t[1]), animate);
+    else swap(lines.artist, 'laurent', laurent.cloneNode(true), animate);
+    if (t) swap(lines.title, 'track:' + i, trackPart(t[2] || t[1]), animate);
+    else swap(lines.title, 'show:' + show.href, showName(), animate);
   }
 
   // The show's name, linking to it on SoundCloud.
@@ -162,17 +185,16 @@
     nameBreak = false;
     shownTrack = -1;
     showSince = Date.now();
-    setTitle(showName(), true);
+    setTitle(-1, true);
     cycle();
   }
 
-  // A track: Artist – Title.
-  function trackName(i) {
-    var t = tracks[i];
+  // A track's artist or title.
+  function trackPart(text) {
     var name = document.createElement('span');
-    name.className = 'player-title-track';
+    name.className = 'player-track';
     name.title = 'Estimé d’après la tracklist de l’émission';
-    name.textContent = t[2] ? t[1] + ' – ' + t[2] : t[1];
+    name.textContent = text;
     return name;
   }
 
@@ -183,7 +205,7 @@
     var want = nameHeld && !(nameBreak && !seeking) ? trackIndex : -1;
     if (want === shownTrack) return;
     shownTrack = want;
-    setTitle(want < 0 ? showName() : trackName(want), animate);
+    setTitle(want, animate);
   }
 
   function revealTrack() {
@@ -197,7 +219,7 @@
   // while someone points at or focuses the title, and not with Reduce
   // Motion (then nothing changes by itself).
   function holdingTitle() {
-    return hovering || ui.titleRow.contains(document.activeElement);
+    return hovering || ui.artistRow.contains(document.activeElement) || ui.titleRow.contains(document.activeElement);
   }
   function cycle() {
     clearTimeout(cycleTimer);
@@ -215,8 +237,10 @@
     cycle();
   }
   calm.addEventListener('change', endBreak);
-  ui.titleRow.addEventListener('pointerenter', function () { hovering = true; });
-  ui.titleRow.addEventListener('pointerleave', function () { hovering = false; });
+  [ui.artistRow, ui.titleRow].forEach(function (row) {
+    row.addEventListener('pointerenter', function () { hovering = true; });
+    row.addEventListener('pointerleave', function () { hovering = false; });
+  });
 
   // The track under the playhead: while scrubbing too, so the title says
   // where a release would land. Before the first track starts, none: the
