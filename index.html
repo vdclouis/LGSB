@@ -5,112 +5,17 @@ published: true
 ---
 
 <div class="tiles">
+{%- for sound in site.data.sounds %}
 	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s1').play()">Le Dancefloor</a>
+		<button type="button" onclick="playSound('s{{ forloop.index }}', this)"{% if sound.lang %} lang="{{ sound.lang }}"{% endif %}>{{ sound.label }}</button>
 	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s2').play()">Génialisime</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s3').play()">ByeBye</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s4').play()">Passer du coq à l'âne</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s5').play()">Einsturzende Neubauten</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s6').play()">Une fois n'est pas coutume</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s7').play()">Soyez Curieux!</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s8').play()">Haha</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s9').play()">La Cybernation</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s10').play()">Extremely Cool</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s11').play()">énorme</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s12').play()">Cuckundoo</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s13').play()">Petit Cul</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s14').play()">It is what it is</a>
-	</div>
-	<div class="tile">
-		<a href="javascript:void(0)" onclick="document.getElementById('s15').play()">Panorama Bar</a>
-	</div>
+{%- endfor %}
 </div>
 
 <div class="data">
-	<audio preload="auto" id="s1">
-		<source src="audio/dancefloor.mp3" type="audio/mpeg">
-		<source src="audio/dancefloor.ogg" type="audio/ogg">
+{%- for sound in site.data.sounds %}
+	<audio preload="auto" id="s{{ forloop.index }}">
+		<source src="audio/{{ sound.file }}" type="audio/mpeg">
 	</audio>
-	<audio preload="auto" id="s2">
-		<source src="audio/genialisime.mp3" type="audio/mpeg">
-		<source src="audio/genialisime.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s3">
-		<source src="audio/byebye.mp3" type="audio/mpeg">
-		<source src="audio/byebye.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s4">
-		<source src="audio/coqalane.mp3" type="audio/mpeg">
-		<source src="audio/coqalane.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s5">
-		<source src="audio/Einsturzende-Neubauten.mp3" type="audio/mpeg">
-		<source src="audio/Einsturzende-Neubauten.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s6">
-		<source src="audio/coutume.mp3" type="audio/mpeg">
-		<source src="audio/coutume.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s7">
-		<source src="audio/soyezcurieux.mp3" type="audio/mpeg">
-		<source src="audio/soyezcurieux.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s8">
-		<source src="audio/haha.mp3" type="audio/mpeg">
-		<source src="audio/haha.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s9">
-		<source src="audio/cybernation.mp3" type="audio/mpeg">
-		<source src="audio/cybernation.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s10">
-		<source src="audio/extremely-cool.mp3" type="audio/mpeg">
-		<source src="audio/extremely-cool.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s11">
-		<source src="audio/enorme.mp3" type="audio/mpeg">
-		<source src="audio/enorme.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s12">
-		<source src="audio/cuckundoo.mp3" type="audio/mpeg">
-		<source src="audio/cuckundoo.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s13">
-		<source src="audio/petit-cul.mp3" type="audio/mpeg">
-		<source src="audio/petit-cul.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s14">
-		<source src="audio/itiswhatitis.mp3" type="audio/mpeg">
-		<source src="audio/itiswhatitis.ogg" type="audio/ogg">
-	</audio>
-	<audio preload="auto" id="s15">
-		<source src="audio/panoramabar.mp3" type="audio/mpeg">
-		<source src="audio/panoramabar.ogg" type="audio/ogg">
-	</audio>
+{%- endfor %}
 </div>

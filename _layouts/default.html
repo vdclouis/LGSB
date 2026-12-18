@@ -1,33 +1,44 @@
 <!DOCTYPE html>
-<html dir="ltr">
+<html lang="fr" dir="ltr">
 	<head>
 		<!-- seo fashiznit -->
 		<meta charset="utf-8">
-		<meta http-equiv="X-UA-Compatible" content="IE=edge">
 		<title>{{ page.title }}</title>
 		<meta name="author" content="Integral Studios">
 		<meta name="description" content="Soundboard of DJ Laurent Garnier. Weekly podcast It is what it is.">
 		<meta name="keywords" content="soundboard, laurent, garnier, it is what it is, podcast, le mouv, integral, studios">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
+		{%- comment %} public_url works with or without a trailing slash. {% endcomment -%}
+		{%- assign public_url = site.public_url -%}
+		{%- assign last_char = public_url | slice: -1, 1 -%}
+		{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif %}
 		<!-- facebook og -->
-		<meta property="og:url" content="http://lesoundboard.com">
+		<meta property="og:url" content="{{ public_url }}">
 		<meta property="og:type" content="website">
 		<meta property="og:title" content="Le soundboard de Laurent Garnier">
-		<meta property="og:image" content="https://raw.github.com/vdclouis/LGSB/gh-pages/img/opengraph.jpg">
+		<meta property="og:image" content="{{ public_url }}img/opengraph.jpg">
 		<meta property="og:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
 		<!-- twitter card -->
 		<meta name="twitter:card" content="summary">
-		<meta name="twitter:url" content="http://lesoundboard.com">
+		<meta name="twitter:url" content="{{ public_url }}">
 		<meta name="twitter:title" content="Le soundboard de Laurent Garnier">
 		<meta name="twitter:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
-		<meta name="twitter:image" content="https://raw.github.com/vdclouis/LGSB/gh-pages/img/opengraph.jpg">
+		<meta name="twitter:image" content="{{ public_url }}img/opengraph.jpg">
 		<meta name="twitter:site" content="@integralstudios">
 		<meta name="twitter:creator" content="@laurentgarnier">
+		<!-- icons: linked explicitly, so they work under /LGSB/ and not only at a domain root -->
+		<link rel="icon" href="favicon.ico">
+		<link rel="apple-touch-icon" sizes="114x114" href="apple-touch-icon-114x114-precomposed.png">
+		<link rel="apple-touch-icon" sizes="120x120" href="apple-touch-icon-120x120-precomposed.png">
+		<link rel="apple-touch-icon" sizes="144x144" href="apple-touch-icon-144x144-precomposed.png">
 		<!-- ios app capable -->
 		<meta name="apple-mobile-web-app-capable" content="yes">
+		<meta name="mobile-web-app-capable" content="yes">
 		<!-- Le styles -->
-		<link rel="stylesheet" href="bower_components/normalize-css/normalize.css">
-		<link rel="stylesheet" href="bower_components/open-sans-fontface/open-sans.css">
+		<link rel="stylesheet" href="css/normalize.css">
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&display=swap">
 		<link rel="stylesheet" href="css/main.css">
 	</head>
 	
@@ -35,10 +46,13 @@
 		<div class="container">
 			<div class="site">
 				<aside>
-					<img src="img/tete-fallback@2x.png" alt="" />
+					<div class="head">
+						<div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+						<img src="img/tete@2x.png" alt="" />
+					</div>
 					<header>
-						<h2>Le <br> soundboard</h2>
-						<h1>Laurent <br/> <span>Garnier</span></h1>
+						<h2>Le soundboard</h2>
+						<h1>Laurent <br> Garnier</h1>
 					</header>
 					<footer>
 						<p>Forgé par <a href="http://integralstudios.be">▲</a></p>
@@ -47,15 +61,40 @@
 				{{ content }}
 			</div>
 		</div>
+		<script src="js/equalizer.js"></script>
 		<script>
-		  (function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-		  (i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-		  m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-		  })(window,document,'script','//www.google-analytics.com/analytics.js','ga');
+		  // Rewind before playing, so tapping a tile again restarts its clip
+		  // instead of being ignored while the clip is still playing.
+		  function playSound(id, button) {
+		    var sound = document.getElementById(id);
+		    if (window.equalizer) {
+		      try { window.equalizer.connect(sound); } catch (e) {}
+		    }
+		    watchPlaying(sound, button);
+		    sound.currentTime = 0;
+		    var playing = sound.play();
+		    // A clip that can't play (missing file, blocked) just stays quiet.
+		    if (playing && playing.catch) {
+		      playing.catch(function () {
+		        if (sound.tile) sound.tile.classList.remove('playing');
+		      });
+		    }
+		  }
 
-		  ga('create', 'UA-20134293-3', 'lesoundboard.com');
-		  ga('send', 'pageview');
+		  // Keep a tile orange while its clip plays. Each clip is hooked up on
+		  // its first tap; a restart does not pause, so the tile stays lit.
+		  function watchPlaying(sound, button) {
+		    if (sound.tile) return;
+		    sound.tile = button ? button.parentNode : null;
+		    if (!sound.tile) return;
+		    sound.addEventListener('play', function () { sound.tile.classList.add('playing'); });
+		    sound.addEventListener('pause', function () { sound.tile.classList.remove('playing'); });
+		    sound.addEventListener('ended', function () { sound.tile.classList.remove('playing'); });
+		  }
 
+		  // iOS Safari only applies :active (the press scale) when the page
+		  // listens for touches.
+		  document.addEventListener('touchstart', function () {}, { passive: true });
 		</script>
 	</body>
 </html>
