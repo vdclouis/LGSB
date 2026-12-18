@@ -17,7 +17,8 @@
 //   is and how loud it gets, so the bars dance to it.
 // - The title row names the show, then after a few seconds the track
 //   playing in it (the show's name stays through its intro); the old name
-//   blurs away as the new one rises in.
+//   blurs away as the new one rises in. Like a car radio's RDS display,
+//   the show's name comes back for a few seconds now and then.
 //   Clicking the track opens the show's tracklist. The shows' descriptions
 //   list their tracks but not when they play, so the start times in
 //   data/iiwii-tracks.json are estimates, made by tools/iiwii-tracks from
@@ -30,6 +31,7 @@
 
   var $ = function (selector) { return root.querySelector(selector); };
   var ui = {
+    titleRow: $('.player-title'),
     slots: root.querySelectorAll('.player-title-slot'),
     showLink: $('[data-show-link]'),
     elapsed: $('[data-elapsed]'),
@@ -49,6 +51,8 @@
 
   var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
   var SHOW_NAME_FOR = 3000; // ms the show's name stays up before its track
+  var TRACK_FOR = 30000;    // ms a track's name stays up before a break...
+  var BREAK_FOR = 5000;     // ...in which the show's name comes back
 
   var widget;
   var ready = false;
@@ -83,6 +87,10 @@
   var nameHeld = false;   // ...and has been up long enough to give way
   var shownTrack = -1;    // the track the title row names; -1: the show
   var revealTimer;
+  var nameBreak = false;  // the show's name is back for a moment
+  var cycleTimer;
+  var hovering = false;   // the pointer is on the title row
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // Pass news about the show to the equalizer, if it runs.
   function tellEqualizer(state) {
@@ -155,9 +163,11 @@
     ui.showLink.href = show.href;
     clearTimeout(revealTimer);
     nameHeld = false;
+    nameBreak = false;
     shownTrack = -1;
     showSince = Date.now();
     setTitle(showName(), true);
+    cycle();
   }
 
   // A track, ARTIST – title, as a button that opens the tracklist.
@@ -181,9 +191,10 @@
   }
 
   // The title row names the track under the playhead once the show's name
-  // has been up a moment, and the show again during its intro.
+  // has been up a moment, and the show again during its intro and its
+  // breaks (not while scrubbing: then it says where a release would land).
   function updateTitle(animate) {
-    var want = nameHeld ? trackIndex : -1;
+    var want = nameHeld && !(nameBreak && !seeking) ? trackIndex : -1;
     if (want === shownTrack) return;
     shownTrack = want;
     setTitle(want < 0 ? showName() : trackName(want), animate);
@@ -192,7 +203,34 @@
   function revealTrack() {
     nameHeld = true;
     updateTitle(true);
+    cycle();
   }
+
+  // The breaks, as on a car radio: after a track's name has been up a
+  // while, the show's name comes back for a few seconds. Not while paused,
+  // while someone points at, focuses or has opened the title's tracklist,
+  // and not with Reduce Motion (then nothing changes by itself).
+  function holdingTitle() {
+    return hovering || !ui.tracklist.hidden || ui.titleRow.contains(document.activeElement);
+  }
+  function cycle() {
+    clearTimeout(cycleTimer);
+    if (!playing || calm.matches) return;
+    cycleTimer = setTimeout(function () {
+      if (holdingTitle() || (!nameBreak && shownTrack < 0)) return cycle();
+      nameBreak = !nameBreak;
+      updateTitle(true);
+      cycle();
+    }, nameBreak ? BREAK_FOR : TRACK_FOR);
+  }
+  function endBreak() {
+    nameBreak = false;
+    updateTitle(true);
+    cycle();
+  }
+  calm.addEventListener('change', endBreak);
+  ui.titleRow.addEventListener('pointerenter', function () { hovering = true; });
+  ui.titleRow.addEventListener('pointerleave', function () { hovering = false; });
 
   // The track under the playhead: while scrubbing too, so the title says
   // where a release would land. Before the first track starts, none: the
@@ -201,6 +239,7 @@
     if (!tracks) return;
     var i = -1;
     while (i + 1 < tracks.length && tracks[i + 1][0] * 1000 <= ms) i++;
+    if (seeking) nameBreak = false;
     if (i !== trackIndex) {
       trackIndex = i;
       var items = ui.tracks.children;
@@ -208,6 +247,8 @@
         if (k === i) items[k].setAttribute('aria-current', 'true');
         else items[k].removeAttribute('aria-current');
       }
+      nameBreak = false; // a new track gets its full time
+      cycle();
     }
     updateTitle(!seeking);
   }
@@ -256,7 +297,9 @@
   }
 
   function setPlaying(value) {
+    var changed = value !== playing;
     playing = value;
+    if (changed) endBreak();
     root.classList.toggle('playing', value);
     ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
     tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
