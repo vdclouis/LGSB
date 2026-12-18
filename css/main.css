@@ -314,7 +314,14 @@ aside .head img {
 	font-weight: 500;
 	line-height: 16px;
 	letter-spacing: .5px;
-	font-variant-numeric: tabular-nums;
+}
+
+/* One box per digit, as wide as Poppins' widest (4, 0.648em): see
+   showTime in js/player.js. */
+.player-digit {
+	display: inline-block;
+	width: .65em;
+	text-align: center;
 }
 
 .player-time[data-elapsed] {

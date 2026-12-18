@@ -115,6 +115,25 @@
     return m + ':' + ss;
   }
 
+  // Poppins has no tabular figures (a 1 is half as wide as a 0), so each
+  // digit gets a box as wide as the widest one: the times keep their width
+  // and the timeline between them stays put while the playhead moves.
+  function showTime(el, text) {
+    if (el.textContent === text) return;
+    el.replaceChildren();
+    for (var k = 0; k < text.length; k++) {
+      var c = text.charAt(k);
+      if (c >= '0' && c <= '9') {
+        var digit = document.createElement('span');
+        digit.className = 'player-digit';
+        digit.textContent = c;
+        el.appendChild(digit);
+      } else {
+        el.appendChild(document.createTextNode(c));
+      }
+    }
+  }
+
   // "IIWII S02 - Show 01" and "IIWII - Season 6 - Show 01 (Novembre)" both
   // read "IIWII - Season 2 - Show 1"; the full title stays in the tooltip.
   function displayTitle(title) {
@@ -126,8 +145,8 @@
     var hours = durationMs >= 3600000;
     var shownMs = seeking ? ui.seek.value / 1000 * durationMs : positionMs;
     var progress = durationMs ? Math.min(1, shownMs / durationMs) : 0;
-    ui.elapsed.textContent = clock(shownMs, hours);
-    ui.duration.textContent = clock(durationMs, hours);
+    showTime(ui.elapsed, clock(shownMs, hours));
+    showTime(ui.duration, clock(durationMs, hours));
     ui.fill.style.setProperty('--progress', progress);
     if (!seeking) ui.seek.value = Math.round(progress * 1000);
     ui.seek.setAttribute('aria-valuetext', clock(shownMs, hours) + ' sur ' + clock(durationMs, hours));
