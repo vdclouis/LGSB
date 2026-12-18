@@ -58,6 +58,16 @@
 					<section class="player" aria-label="It Is What It Is">
 						<p class="player-artist"><a href="https://soundcloud.com/laurent-garnier" target="_blank" rel="noopener">Laurent Garnier</a></p>
 						<p class="player-title"><a href="https://soundcloud.com/laurent-garnier/sets" target="_blank" rel="noopener" lang="en">It Is What It Is</a></p>
+						<!-- The track playing now, estimated from the show's tracklist (data/iiwii-tracks.json); opens the list. -->
+						<button type="button" class="player-track" data-track aria-expanded="false" aria-controls="player-tracklist" title="Estimé d’après la tracklist de l’émission" hidden>
+							<span class="player-track-number" data-track-number></span>
+							<span class="player-track-name" data-track-name></span>
+							<svg class="player-track-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+						</button>
+						<div class="player-tracklist" id="player-tracklist" hidden>
+							<ol data-tracklist aria-label="Tracklist"></ol>
+							<p class="player-tracklist-note">Horaires estimés</p>
+						</div>
 						<div class="player-timeline">
 							<span class="player-time" data-elapsed>0:00</span>
 							<div class="player-bar">

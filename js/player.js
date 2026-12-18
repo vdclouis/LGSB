@@ -15,6 +15,11 @@
 //   through, and back in when it ends.
 // - It tells the equalizer above the head (js/equalizer.js) where the show
 //   is and how loud it gets, so the bars dance to it.
+// - Under the show's title it names the track playing, and lists the show's
+//   tracks. The shows' descriptions list their tracks but not when they
+//   play, so the start times in data/iiwii-tracks.json are estimates, made
+//   by tools/iiwii-tracks from each track's length and the show's waveform
+//   (dips where Laurent talks between tracks, steps in loudness).
 (function () {
   var seasons = window.IIWII_SEASONS || [];
   var root = document.querySelector('.player');
@@ -26,13 +31,19 @@
     elapsed: $('[data-elapsed]'),
     duration: $('[data-duration]'),
     fill: $('.player-fill'),
+    bar: $('.player-bar'),
     seek: $('[data-seek]'),
     play: $('[data-play]'),
     prev: $('[data-prev]'),
     next: $('[data-next]'),
     shuffle: $('[data-shuffle]'),
     mute: $('[data-mute]'),
-    volume: $('[data-volume]')
+    volume: $('[data-volume]'),
+    track: $('[data-track]'),
+    trackNumber: $('[data-track-number]'),
+    trackName: $('[data-track-name]'),
+    tracklist: $('#player-tracklist'),
+    tracks: $('[data-tracklist]')
   };
 
   var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
@@ -57,6 +68,10 @@
   var fadeTimer;
   var waveforms = {};     // waveform URL -> loudness samples
   var waveformUrl = null; // the current show's
+  var tracklists = null;  // promise of data/iiwii-tracks.json
+  var showKey = null;     // the current show's SoundCloud path
+  var tracks = null;      // its tracks: [start in seconds, artist, title]
+  var trackIndex = -1;    // the one under the playhead
 
   // Pass news about the show to the equalizer, if it runs.
   function tellEqualizer(state) {
@@ -90,6 +105,69 @@
     ui.fill.style.setProperty('--progress', progress);
     if (!seeking) ui.seek.value = Math.round(progress * 1000);
     ui.seek.setAttribute('aria-valuetext', clock(shownMs, hours) + ' sur ' + clock(durationMs, hours));
+    renderTrack(shownMs);
+  }
+
+  // The track under the playhead: while scrubbing too, so the line says
+  // where a release would land.
+  function trackLabel(t) {
+    return t[2] ? t[1] + ' – ' + t[2] : t[1];
+  }
+  function renderTrack(ms) {
+    if (!tracks) return;
+    var i = 0;
+    while (i + 1 < tracks.length && tracks[i + 1][0] * 1000 <= ms) i++;
+    if (i === trackIndex) return;
+    trackIndex = i;
+    ui.trackNumber.textContent = ('0' + (i + 1)).slice(-2);
+    ui.trackName.textContent = trackLabel(tracks[i]);
+    var items = ui.tracks.children;
+    for (var k = 0; k < items.length; k++) {
+      if (k === i) items[k].setAttribute('aria-current', 'true');
+      else items[k].removeAttribute('aria-current');
+    }
+  }
+
+  // Show the tracks of the show at this SoundCloud path, if it has any.
+  function loadTracks(key) {
+    if (key === showKey) return;
+    showKey = key;
+    tracks = null;
+    trackIndex = -1;
+    ui.track.hidden = true;
+    showTracklist(false);
+    if (!tracklists) {
+      tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
+        return response.json();
+      }).catch(function () { return {}; });
+    }
+    tracklists.then(function (all) {
+      if (key !== showKey || !all[key] || !all[key].length) return;
+      tracks = all[key];
+      ui.tracks.innerHTML = '';
+      tracks.forEach(function (t, k) {
+        var item = document.createElement('li');
+        var button = document.createElement('button');
+        button.type = 'button';
+        button.innerHTML = '<span class="player-tracklist-number"></span><span class="player-tracklist-name"></span><span class="player-tracklist-time"></span>';
+        button.children[0].textContent = ('0' + (k + 1)).slice(-2);
+        button.children[1].textContent = trackLabel(t);
+        button.children[2].textContent = clock(t[0] * 1000);
+        button.addEventListener('click', function () { playFrom(t[0] * 1000); });
+        item.appendChild(button);
+        ui.tracks.appendChild(item);
+      });
+      ui.track.hidden = false;
+      renderTrack(seeking ? ui.seek.value / 1000 * durationMs : positionMs);
+    });
+  }
+
+  function showTracklist(open) {
+    ui.tracklist.hidden = !open;
+    ui.track.setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    var current = ui.tracks.children[trackIndex];
+    if (current) current.scrollIntoView({ block: 'nearest' });
   }
 
   function setPlaying(value) {
@@ -144,6 +222,7 @@
       ui.title.title = sound.title;
       if (sound.permalink_url) ui.title.href = sound.permalink_url;
       durationMs = sound.full_duration || sound.duration || durationMs;
+      loadTracks((sound.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, ''));
       render();
       tellEqualizer({ duration: durationMs });
       loadWaveform(sound.waveform_url);
@@ -353,18 +432,75 @@
     applyVolume();
   });
 
-  ui.seek.addEventListener('input', function () {
-    seeking = true;
-    render();
-  });
-  ui.seek.addEventListener('change', function () {
+  // Seeking. The range input under the timeline handles the keyboard
+  // (arrow keys, Home, End). Pointers are handled here, on the whole bar:
+  // press anywhere and the playhead jumps there and follows the finger or
+  // cursor; the show seeks on release. A native range wouldn't do on
+  // phones: iOS only drags it from its thumb, which is hidden here.
+  function seekTo() {
     seeking = false;
-    if (!widget || !durationMs) return;
+    root.classList.remove('scrubbing');
+    if (!widget || !durationMs) return render();
     positionMs = ui.seek.value / 1000 * durationMs;
     widget.seekTo(positionMs);
     render();
     tellEqualizer({ position: positionMs });
+  }
+
+  // From the tracklist: go to a track's (estimated) start, and play.
+  function playFrom(ms) {
+    if (!widget || !durationMs) return;
+    positionMs = ms;
+    widget.seekTo(ms);
+    render();
+    tellEqualizer({ position: ms });
+    userPaused = false;
+    if (!playing) widget.play();
+  }
+
+  ui.track.addEventListener('click', function () {
+    showTracklist(ui.tracklist.hidden);
   });
+
+  ui.seek.addEventListener('input', function () {
+    seeking = true;
+    render();
+  });
+  ui.seek.addEventListener('change', seekTo);
+
+  function scrub(e) {
+    var rect = ui.bar.getBoundingClientRect();
+    var at = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    ui.seek.value = Math.round(at * 1000);
+    render();
+  }
+  ui.bar.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !durationMs) return;
+    e.preventDefault();
+    ui.bar.setPointerCapture(e.pointerId);
+    seeking = true;
+    root.classList.add('scrubbing');
+    scrub(e);
+  });
+  ui.bar.addEventListener('pointermove', function (e) {
+    if (ui.bar.hasPointerCapture(e.pointerId)) scrub(e);
+  });
+  ui.bar.addEventListener('pointerup', function (e) {
+    if (!ui.bar.hasPointerCapture(e.pointerId)) return;
+    scrub(e);
+    seekTo();
+  });
+  // The browser took the touch over (a vertical scroll, say), or the bar
+  // lost the pointer without a release: drop the scrub. After a normal
+  // release seekTo has already ended it.
+  function cancelScrub() {
+    if (!seeking) return;
+    seeking = false;
+    root.classList.remove('scrubbing');
+    render();
+  }
+  ui.bar.addEventListener('pointercancel', cancelScrub);
+  ui.bar.addEventListener('lostpointercapture', cancelScrub);
 
   // Fade the show out while a soundboard clip plays. Media events don't
   // bubble, so listen in the capture phase.
