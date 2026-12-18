@@ -1,0 +1,722 @@
+// The It Is What It Is player in the sidebar.
+//
+// The shows live on SoundCloud, one playlist per season (_data/iiwii.yml).
+// A hidden SoundCloud embed plays them; this script draws the controls and
+// drives the embed through SoundCloud's Widget API:
+// https://developers.soundcloud.com/docs/api/html5-widget
+//
+// - It plays the seasons in order, oldest first. Within a season the embed
+//   moves from show to show by itself; at the end of a season this loads
+//   the next one, and after the last season it starts over.
+// - Shuffle picks a random show from any season; previous retraces them.
+// - It tries to start on arrival. Browsers block sound until the visitor
+//   does something, so if that fails it starts on their first click or key.
+// - While a soundboard clip plays, the show fades out so the clip comes
+//   through, and back in when it ends.
+// - It tells the equalizer above the head (js/equalizer.js) where the show
+//   is and how loud it gets, so the bars dance to it.
+// - The title row names the show, then after a few seconds the track
+//   playing in it, the track's artist taking Laurent Garnier's place above
+//   (the show's name stays through its intro); the old name blurs away as
+//   the new one rises in. Like a car radio's RDS display,
+//   the show's name comes back for a few seconds now and then.
+//   The shows' descriptions
+//   list their tracks but not when they play, so the start times in
+//   data/iiwii-tracks.json are estimates, made by tools/iiwii-tracks from
+//   each track's length and the show's waveform (dips where Laurent talks
+//   between tracks, steps in loudness).
+(function () {
+  var seasons = window.IIWII_SEASONS || [];
+  var root = document.querySelector('.player');
+  if (!root || !seasons.length) return;
+
+  var $ = function (selector) { return root.querySelector(selector); };
+  var ui = {
+    artistRow: $('.player-artist'),
+    titleRow: $('.player-title'),
+    elapsed: $('[data-elapsed]'),
+    duration: $('[data-duration]'),
+    fill: $('.player-fill'),
+    bar: $('.player-bar'),
+    seek: $('[data-seek]'),
+    play: $('[data-play]'),
+    prev: $('[data-prev]'),
+    next: $('[data-next]'),
+    shuffle: $('[data-shuffle]'),
+    mute: $('[data-mute]'),
+    volume: $('[data-volume]')
+  };
+
+  var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
+  var SHOW_NAME_FOR = 3000; // ms the show's name stays up before its track
+  var TRACK_FOR = 30000;    // ms a track's name stays up before a break...
+  var BREAK_FOR = 5000;     // ...in which the show's name comes back
+
+  var widget;
+  var ready = false;
+  var playing = false;
+  var userPaused = false;
+  var season = 0;        // index into seasons
+  var index = 0;         // show index within the season's playlist
+  var counts = {};       // season index -> number of shows
+  var durationMs = 0;
+  var positionMs = 0;
+  var seeking = false;
+  var shuffle = false;
+  var history = [];      // shows played, for previous in shuffle mode
+  var afterLoad = null;  // what to do once a newly loaded season is ready
+  var volume = 100;
+  var muted = false;
+  var volIcon = ui.mute.querySelector('.player-vol');
+  var ducked = false;     // a soundboard clip is playing
+  var level = 100;        // the embed's volume now, 0-100
+  var fadeTimer;
+  var waveforms = {};     // waveform URL -> loudness samples
+  var waveformUrl = null; // the current show's
+  var tracklists = null;  // promise of data/iiwii-tracks.json
+  var showKey = null;     // the current show's SoundCloud path
+  var tracks = null;      // its tracks: [start in seconds, artist, title]
+  var trackIndex = -1;    // the one under the playhead; -1 in the intro
+  // The two lines that swap: the artist (Laurent Garnier, or the track's
+  // artist) and the title (the show, or the track's title). Each has two
+  // slots, the one in view and a hidden one the next name goes into.
+  function line(el) {
+    return { el: el, slots: el.querySelectorAll('.player-slot'), active: 0, key: null };
+  }
+  var lines = { artist: line(ui.artistRow), title: line(ui.titleRow) };
+  var laurent = lines.artist.slots[0].firstElementChild.cloneNode(true);
+  var show = {            // the show named in the title row
+    text: lines.title.slots[0].textContent.trim(),
+    href: lines.title.slots[0].querySelector('a').href
+  };
+  lines.artist.key = 'laurent';
+  lines.title.key = 'show:' + show.href;
+  var showSince = 0;      // when its name went up
+  var nameHeld = false;   // ...and has been up long enough to give way
+  var shownTrack = -1;    // the track the title row names; -1: the show
+  var revealTimer;
+  var nameBreak = false;  // the show's name is back for a moment
+  var cycleTimer;
+  var hovering = false;   // the pointer is on the title row
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Pass news about the show to the equalizer, if it runs.
+  function tellEqualizer(state) {
+    if (window.equalizer && window.equalizer.show) window.equalizer.show(state);
+  }
+
+  // Times: 1:02:25 for an hour or more, else 13:51. Once the show is an
+  // hour or longer, the elapsed time uses hours too (0:13:51), as designed.
+  function clock(ms, withHours) {
+    var s = Math.max(0, Math.floor(ms / 1000));
+    var h = Math.floor(s / 3600);
+    var m = Math.floor(s / 60) % 60;
+    var ss = ('0' + (s % 60)).slice(-2);
+    if (h || withHours) return h + ':' + ('0' + m).slice(-2) + ':' + ss;
+    return m + ':' + ss;
+  }
+
+  // Poppins has no tabular figures (a 1 is half as wide as a 0), so each
+  // digit gets a box as wide as the widest one: the times keep their width
+  // and the timeline between them stays put while the playhead moves.
+  function showTime(el, text) {
+    if (el.textContent === text) return;
+    el.replaceChildren();
+    for (var k = 0; k < text.length; k++) {
+      var c = text.charAt(k);
+      if (c >= '0' && c <= '9') {
+        var digit = document.createElement('span');
+        digit.className = 'player-digit';
+        digit.textContent = c;
+        el.appendChild(digit);
+      } else {
+        el.appendChild(document.createTextNode(c));
+      }
+    }
+  }
+
+  // "IIWII S02 - Show 01" and "IIWII - Season 6 - Show 01 (Novembre)" both
+  // read "IIWII - Season 2 - Show 1"; the full title stays in the tooltip.
+  function displayTitle(title) {
+    var m = /^IIWII\s*-?\s*S(?:eason)?\s*0*(\d+)\s*-\s*Show\s*0*(\d+)/i.exec(title || '');
+    return m ? 'IIWII - Season ' + m[1] + ' - Show ' + m[2] : (title || 'It Is What It Is');
+  }
+
+  function render() {
+    var hours = durationMs >= 3600000;
+    var shownMs = seeking ? ui.seek.value / 1000 * durationMs : positionMs;
+    var progress = durationMs ? Math.min(1, shownMs / durationMs) : 0;
+    showTime(ui.elapsed, clock(shownMs, hours));
+    showTime(ui.duration, clock(durationMs, hours));
+    ui.fill.style.setProperty('--progress', progress);
+    if (!seeking) ui.seek.value = Math.round(progress * 1000);
+    ui.seek.setAttribute('aria-valuetext', clock(shownMs, hours) + ' sur ' + clock(durationMs, hours));
+    renderTrack(shownMs);
+  }
+
+  // Put a new name in a line, unless it already shows it (key). It goes
+  // into the hidden slot, which rises into view as the other blurs away
+  // (css/main.css); without animate, as while scrubbing, the swap is
+  // instant.
+  function swap(l, key, node, animate, dir) {
+    if (key === l.key) return;
+    l.key = key;
+    var outgoing = l.slots[l.active];
+    var incoming = l.slots[1 - l.active];
+    var hadFocus = outgoing.contains(document.activeElement);
+    incoming.replaceChildren(node);
+    incoming.className = 'player-slot' + (animate ? ' enter' + (dir ? ' from-' + dir : '') : '');
+    outgoing.className = 'player-slot ' + (animate ? 'leave' + (dir ? ' to-' + dir : '') : 'gone');
+    incoming.inert = false;
+    incoming.removeAttribute('aria-hidden');
+    outgoing.inert = true;
+    outgoing.setAttribute('aria-hidden', 'true');
+    l.active = 1 - l.active;
+    if (hadFocus) node.focus({ preventScroll: true });
+  }
+
+  // Name the show (i < 0: Laurent Garnier and the show) or track i (its
+  // artist and title). dir ('next' or 'prev') slides them that way.
+  function setTitle(i, animate, dir) {
+    var t = i < 0 ? null : tracks[i];
+    if (t && t[2]) swap(lines.artist, 'track:' + t[1], trackPart(t[1]), animate, dir);
+    else swap(lines.artist, 'laurent', laurent.cloneNode(true), animate, dir);
+    if (t) swap(lines.title, 'track:' + i, trackPart(t[2] || t[1]), animate, dir);
+    else swap(lines.title, 'show:' + show.href, showName(), animate, dir);
+  }
+
+  // The show's name, linking to it on SoundCloud.
+  function showName() {
+    var link = document.createElement('a');
+    link.href = show.href;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.lang = 'en';
+    link.title = show.title || '';
+    link.textContent = show.text;
+    return link;
+  }
+
+  function setShow(text, title, href) {
+    if (text === show.text && href === show.href) return;
+    show = { text: text, title: title, href: href || show.href };
+    clearTimeout(revealTimer);
+    nameHeld = false;
+    nameBreak = false;
+    shownTrack = -1;
+    showSince = Date.now();
+    // A show that arrives soon after next or previous slides in that way.
+    var dir = skipped && Date.now() - skipped.at < 8000 ? skipped.dir : null;
+    skipped = null;
+    setTitle(-1, true, dir);
+    cycle();
+  }
+
+  // A track's artist or title.
+  function trackPart(text) {
+    var name = document.createElement('span');
+    name.className = 'player-track';
+    name.title = 'Estimé d’après la tracklist de l’émission';
+    name.textContent = text;
+    return name;
+  }
+
+  // The title row names the track under the playhead once the show's name
+  // has been up a moment, and the show again during its intro and its
+  // breaks (not while scrubbing: then it says where a release would land).
+  function updateTitle(animate) {
+    var want = nameHeld && !(nameBreak && !seeking) ? trackIndex : -1;
+    if (want === shownTrack) return;
+    shownTrack = want;
+    setTitle(want, animate);
+  }
+
+  function revealTrack() {
+    nameHeld = true;
+    updateTitle(true);
+    cycle();
+  }
+
+  // The breaks, as on a car radio: after a track's name has been up a
+  // while, the show's name comes back for a few seconds. Not while paused,
+  // while someone points at or focuses the title, and not with Reduce
+  // Motion (then nothing changes by itself).
+  function holdingTitle() {
+    return hovering || ui.artistRow.contains(document.activeElement) || ui.titleRow.contains(document.activeElement);
+  }
+  function cycle() {
+    clearTimeout(cycleTimer);
+    if (!playing || calm.matches) return;
+    cycleTimer = setTimeout(function () {
+      if (holdingTitle() || (!nameBreak && shownTrack < 0)) return cycle();
+      nameBreak = !nameBreak;
+      updateTitle(true);
+      cycle();
+    }, nameBreak ? BREAK_FOR : TRACK_FOR);
+  }
+  function endBreak() {
+    nameBreak = false;
+    updateTitle(true);
+    cycle();
+  }
+  calm.addEventListener('change', endBreak);
+  [ui.artistRow, ui.titleRow].forEach(function (row) {
+    row.addEventListener('pointerenter', function () { hovering = true; });
+    row.addEventListener('pointerleave', function () { hovering = false; });
+  });
+
+  // The track under the playhead: while scrubbing too, so the title says
+  // where a release would land. Before the first track starts, none: the
+  // show opens with a jingle and Laurent's words.
+  function renderTrack(ms) {
+    if (!tracks) return;
+    var i = -1;
+    while (i + 1 < tracks.length && tracks[i + 1][0] * 1000 <= ms) i++;
+    if (seeking) nameBreak = false;
+    if (i !== trackIndex) {
+      trackIndex = i;
+      nameBreak = false; // a new track gets its full time
+      cycle();
+    }
+    updateTitle(!seeking);
+  }
+
+  // Load the tracks of the show at this SoundCloud path, if it has any.
+  function loadTracks(key) {
+    if (key === showKey) return;
+    showKey = key;
+    tracks = null;
+    trackIndex = -1;
+    clearTimeout(revealTimer);
+    if (!tracklists) {
+      tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
+        return response.json();
+      }).catch(function () { return {}; });
+    }
+    tracklists.then(function (all) {
+      if (key !== showKey || !all[key] || !all[key].length) return;
+      tracks = all[key];
+      renderTrack(seeking ? ui.seek.value / 1000 * durationMs : positionMs);
+      revealTimer = setTimeout(revealTrack, Math.max(0, SHOW_NAME_FOR - (Date.now() - showSince)));
+    });
+  }
+
+  function setPlaying(value) {
+    var changed = value !== playing;
+    playing = value;
+    if (changed) endBreak();
+    root.classList.toggle('playing', value);
+    clearTimeout(iconTimer);
+    showPause(value);
+    ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
+    tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
+  }
+
+  // Set the embed's volume: at once, or with fade, over a moment: out
+  // quickly when a clip starts, back in gently when it ends.
+  function setLevel(target, fade) {
+    clearInterval(fadeTimer);
+    if (!widget) return;
+    if (!fade || Math.abs(target - level) < 1) {
+      level = target;
+      widget.setVolume(Math.round(level));
+      return;
+    }
+    var from = level, start = Date.now(), ms = target < from ? 150 : 600;
+    fadeTimer = setInterval(function () {
+      var t = Math.min(1, (Date.now() - start) / ms);
+      level = from + (target - from) * t;
+      widget.setVolume(Math.round(level));
+      if (t >= 1) clearInterval(fadeTimer);
+    }, 30);
+  }
+
+  function applyVolume(fade) {
+    setLevel(muted || ducked ? 0 : volume, fade);
+    tellEqualizer({ audible: playing && !muted && volume > 0 });
+    ui.mute.setAttribute('aria-pressed', String(muted));
+    ui.mute.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son');
+    ui.volume.value = muted ? 0 : volume;
+    ui.volume.style.setProperty('--level', muted ? 0 : volume / 100);
+    var heard = muted ? 0 : volume;
+    volIcon.setAttribute('data-level', heard > 50 ? 2 : heard > 0 ? 1 : 0);
+  }
+
+  // Read the show that is now loaded: title, link, length. In a long
+  // playlist the embed fetches a show's details only when it gets to it,
+  // so try again shortly if they aren't there yet.
+  var refreshTimer;
+  function refreshSound(tries) {
+    tries = tries || 0;
+    clearTimeout(refreshTimer);
+    widget.getCurrentSoundIndex(function (i) { index = i || 0; });
+    widget.getCurrentSound(function (sound) {
+      if (!sound || !sound.title) {
+        if (tries < 20) refreshTimer = setTimeout(function () { refreshSound(tries + 1); }, 500);
+        return;
+      }
+      setShow(displayTitle(sound.title), sound.title, sound.permalink_url);
+      durationMs = sound.full_duration || sound.duration || durationMs;
+      loadTracks((sound.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, ''));
+      render();
+      tellEqualizer({ duration: durationMs });
+      loadWaveform(sound.waveform_url);
+    });
+  }
+
+  // The show's waveform, for the equalizer: SoundCloud publishes it as
+  // JSON, about 1,800 loudness samples over the whole show.
+  function loadWaveform(url) {
+    if (url === waveformUrl) return;
+    waveformUrl = url;
+    if (!url || !/^https:\/\/wave\.sndcdn\.com\//.test(url)) {
+      tellEqualizer({ waveform: null });
+      return;
+    }
+    if (waveforms[url]) {
+      tellEqualizer({ waveform: waveforms[url] });
+      return;
+    }
+    tellEqualizer({ waveform: null });
+    fetch(url).then(function (response) {
+      return response.json();
+    }).then(function (json) {
+      if (!json || !json.samples) return;
+      waveforms[url] = json.samples;
+      if (url === waveformUrl) tellEqualizer({ waveform: json.samples });
+    }).catch(function () {});
+  }
+
+  // Change show and play it from the start. The embed would otherwise pick
+  // a show up wherever it last stopped. It preloads only a season's first
+  // few shows and ignores play for a later one until that show's details
+  // have arrived, so wait for them (a few hundred ms) before playing.
+  var jumpId = 0;
+  function jump(move) {
+    var id = ++jumpId;
+    move();
+    positionMs = 0;
+    render();
+    tellEqualizer({ position: 0 });
+    var tries = 0;
+    (function start() {
+      widget.getCurrentSound(function (sound) {
+        if (id !== jumpId) return; // a newer jump took over
+        if ((!sound || !sound.title) && ++tries < 25) {
+          setTimeout(start, 200);
+          return;
+        }
+        widget.seekTo(0);
+        widget.play();
+      });
+    })();
+  }
+
+  function loadSeason(s, then) {
+    season = (s + seasons.length) % seasons.length;
+    afterLoad = then || null;
+    positionMs = 0;
+    render();
+    widget.load(seasons[season].url, {
+      auto_play: false,
+      visual: false,
+      show_artwork: false,
+      show_comments: false,
+      sharing: false,
+      buying: false,
+      download: false,
+      callback: onReady
+    });
+  }
+
+  // Go to show i of season s, playing. Loads the season when it isn't the
+  // one in the embed; i = -1 means its last show, 'random' any show.
+  function go(s, i) {
+    s = (s + seasons.length) % seasons.length;
+    var pick = function () {
+      var n = counts[season] || 1;
+      var target = i === 'random' ? Math.floor(Math.random() * n) : i < 0 ? n - 1 : Math.min(i, n - 1);
+      index = target;
+      jump(function () { widget.skip(target); });
+    };
+    if (s === season && ready && counts[s]) pick();
+    else loadSeason(s, pick);
+  }
+
+  function remember() {
+    history.push([season, index]);
+    if (history.length > 50) history.shift();
+  }
+
+  function next() {
+    if (!ready) return;
+    userPaused = false;
+    remember();
+    if (shuffle) {
+      var s = Math.floor(Math.random() * seasons.length);
+      go(s, 'random');
+    } else if (index < (counts[season] || 1) - 1) {
+      index += 1;
+      jump(function () { widget.next(); });
+    } else {
+      go(season + 1, 0);
+    }
+  }
+
+  function previous() {
+    if (!ready) return;
+    userPaused = false;
+    if (positionMs > RESTART_AFTER) {
+      jump(function () {});
+    } else if (shuffle && history.length) {
+      var last = history.pop();
+      go(last[0], last[1]);
+    } else if (index > 0) {
+      index -= 1;
+      jump(function () { widget.prev(); });
+    } else {
+      go(season - 1, -1);
+    }
+  }
+
+  function onReady() {
+    ready = true;
+    widget.getSounds(function (sounds) {
+      counts[season] = sounds ? sounds.length : 1;
+      var then = afterLoad;
+      afterLoad = null;
+      if (then) then();
+      refreshSound();
+      applyVolume();
+    });
+  }
+
+  function start() {
+    widget = SC.Widget(iframe);
+    widget.bind(SC.Widget.Events.READY, function () {
+      onReady();
+      autoplay();
+    });
+    widget.bind(SC.Widget.Events.PLAY, function () {
+      setPlaying(true);
+      refreshSound();
+      applyVolume();
+    });
+    widget.bind(SC.Widget.Events.PAUSE, function () { setPlaying(false); });
+    widget.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
+      positionMs = e.currentPosition;
+      render();
+      tellEqualizer({ position: positionMs });
+    });
+    // The embed moves to the next show in a season by itself. After the
+    // season's last show, or in shuffle mode, pick the next one here.
+    widget.bind(SC.Widget.Events.FINISH, function () {
+      var wasLast = index >= (counts[season] || 1) - 1;
+      if (shuffle || wasLast) next();
+      else remember();
+    });
+    // A show that won't play (removed, blocked in this country): skip it.
+    widget.bind(SC.Widget.Events.ERROR, function () {
+      if (!userPaused) setTimeout(next, 500);
+    });
+  }
+
+  // Try to start on arrival; if the browser blocks sound, start on the
+  // visitor's first click, tap or key press, unless they paused.
+  var triedAutoplay = false;
+  function autoplay() {
+    if (triedAutoplay) return;
+    triedAutoplay = true;
+    widget.play();
+    setTimeout(function () {
+      if (playing || userPaused) return;
+      var events = ['pointerdown', 'keydown'];
+      var begin = function () {
+        events.forEach(function (type) { document.removeEventListener(type, begin, true); });
+        if (!playing && !userPaused) widget.play();
+      };
+      events.forEach(function (type) { document.addEventListener(type, begin, true); });
+    }, 1500);
+  }
+
+  // Controls.
+  // The icon answers the tap at once: SoundCloud can take up to a second
+  // to say it's playing. If it hasn't said so in a few seconds (a blocked
+  // or failed play), the icon goes back to what's true.
+  var iconTimer;
+  function showPause(on) {
+    root.classList.toggle('showing-pause', on);
+  }
+  ui.play.addEventListener('click', function () {
+    if (!widget) return;
+    showPause(!playing);
+    clearTimeout(iconTimer);
+    iconTimer = setTimeout(function () { showPause(playing); }, 4000);
+    userPaused = playing;
+    if (playing) widget.pause();
+    else widget.play();
+  });
+  // Next and previous: the arrows squash into the bar (css/main.css), and
+  // the show they bring slides in from that side.
+  var skipped = null;
+  function skip(button, dir, then) {
+    var icon = button.querySelector('.player-skip');
+    var kick = icon.classList.contains('kick-a') ? 'kick-b' : 'kick-a';
+    icon.classList.remove('kick-a', 'kick-b');
+    icon.classList.add(kick);
+    skipped = { dir: dir, at: Date.now() };
+    then();
+  }
+  ui.next.addEventListener('click', function () { skip(ui.next, 'next', next); });
+  ui.prev.addEventListener('click', function () { skip(ui.prev, 'prev', previous); });
+  // Shuffle re-shuffles its icon on every tap, on and off: the tails
+  // slide until the arrows run straight, the heads reach 2.2 units
+  // forward, then the arrows cross back (520 ms, the strong ease-in-out).
+  // A tap during the move lets it finish rather than restart it.
+  var reshuffling = 0;
+  function bezier(x) {   // cubic-bezier(0.77, 0, 0.175, 1)
+    function at(t, a, b) { var u = 1 - t; return 3 * u * u * t * a + 3 * u * t * t * b + t * t * t; }
+    var lo = 0, hi = 1, t = x;
+    for (var k = 0; k < 20; k++) { t = (lo + hi) / 2; if (at(t, 0.77, 0.175) < x) lo = t; else hi = t; }
+    return at(t, 0, 1);
+  }
+  function shaft(tail, head, reach) {
+    return 'M1.67,' + tail.toFixed(2) + ' L4,' + tail.toFixed(2) + ' L13.5,' + head + ' L' + (15.6 + reach).toFixed(2) + ',' + head;
+  }
+  function reshuffle() {
+    if (reshuffling || calm.matches) return;
+    var icon = ui.shuffle.querySelector('.player-shuffle');
+    var a = icon.querySelector('.a'), b = icon.querySelector('.b');
+    var gap = icon.querySelector('.gap'), heads = icon.querySelector('.heads');
+    var start = performance.now();
+    function frame(now) {
+      var u = Math.min(1, (now - start) / 520);
+      var out = Math.sin(Math.PI * bezier(u));   // 0, to 1 at straight, back to 0
+      var reach = 2.2 * out;
+      var pathA = shaft(15.15 - 9.53 * out, 5.62, reach);
+      a.setAttribute('d', pathA);
+      gap.setAttribute('d', pathA);
+      b.setAttribute('d', shaft(4.8 + 9.5 * out, 14.3, reach));
+      heads.setAttribute('transform', 'translate(' + reach.toFixed(2) + ' 0)');
+      reshuffling = u < 1 ? requestAnimationFrame(frame) : 0;
+    }
+    reshuffling = requestAnimationFrame(frame);
+  }
+  ui.shuffle.addEventListener('click', function () {
+    shuffle = !shuffle;
+    ui.shuffle.setAttribute('aria-pressed', String(shuffle));
+    reshuffle();
+  });
+  var toggledTimer = null;
+  ui.mute.addEventListener('click', function () {
+    // Choreograph this change (see .toggled in css/main.css); slider drags
+    // stay immediate.
+    volIcon.classList.add('toggled');
+    clearTimeout(toggledTimer);
+    toggledTimer = setTimeout(function () { volIcon.classList.remove('toggled'); }, 450);
+    if (muted) {
+      muted = false;
+      if (volume === 0) volume = 100;
+    } else {
+      muted = true;
+    }
+    applyVolume();
+  });
+  ui.volume.addEventListener('input', function () {
+    volume = Number(ui.volume.value);
+    muted = volume === 0;
+    applyVolume();
+  });
+
+  // Seeking. The range input under the timeline handles the keyboard
+  // (arrow keys, Home, End). Pointers are handled here, on the whole bar:
+  // press anywhere and the playhead jumps there and follows the finger or
+  // cursor; the show seeks on release. A native range wouldn't do on
+  // phones: iOS only drags it from its thumb, which is hidden here.
+  function seekTo() {
+    seeking = false;
+    root.classList.remove('scrubbing');
+    if (!widget || !durationMs) return render();
+    positionMs = ui.seek.value / 1000 * durationMs;
+    widget.seekTo(positionMs);
+    render();
+    tellEqualizer({ position: positionMs });
+  }
+
+  ui.seek.addEventListener('input', function () {
+    seeking = true;
+    render();
+  });
+  ui.seek.addEventListener('change', seekTo);
+
+  function scrub(e) {
+    var rect = ui.bar.getBoundingClientRect();
+    var at = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    ui.seek.value = Math.round(at * 1000);
+    render();
+  }
+  ui.bar.addEventListener('pointerdown', function (e) {
+    if (e.button !== 0 || !durationMs) return;
+    e.preventDefault();
+    ui.bar.setPointerCapture(e.pointerId);
+    seeking = true;
+    root.classList.add('scrubbing');
+    scrub(e);
+  });
+  ui.bar.addEventListener('pointermove', function (e) {
+    if (ui.bar.hasPointerCapture(e.pointerId)) scrub(e);
+  });
+  ui.bar.addEventListener('pointerup', function (e) {
+    if (!ui.bar.hasPointerCapture(e.pointerId)) return;
+    scrub(e);
+    seekTo();
+  });
+  // The browser took the touch over (a vertical scroll, say), or the bar
+  // lost the pointer without a release: drop the scrub. After a normal
+  // release seekTo has already ended it.
+  function cancelScrub() {
+    if (!seeking) return;
+    seeking = false;
+    root.classList.remove('scrubbing');
+    render();
+  }
+  ui.bar.addEventListener('pointercancel', cancelScrub);
+  ui.bar.addEventListener('lostpointercapture', cancelScrub);
+
+  // Fade the show out while a soundboard clip plays. Media events don't
+  // bubble, so listen in the capture phase.
+  function clipPlaying() {
+    var clips = document.querySelectorAll('.data audio');
+    for (var i = 0; i < clips.length; i++) {
+      if (!clips[i].paused && !clips[i].ended) return true;
+    }
+    return false;
+  }
+  function duck() {
+    var now = clipPlaying();
+    if (now === ducked) return;
+    ducked = now;
+    applyVolume(true);
+  }
+  ['play', 'pause', 'ended'].forEach(function (type) {
+    document.addEventListener(type, duck, true);
+  });
+
+  // The hidden embed, and SoundCloud's Widget API.
+  var iframe = document.createElement('iframe');
+  iframe.className = 'player-embed';
+  iframe.title = 'SoundCloud';
+  iframe.allow = 'autoplay';
+  iframe.tabIndex = -1;
+  iframe.setAttribute('aria-hidden', 'true');
+  iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(seasons[0].url) +
+    '&auto_play=false&visual=false&show_artwork=false&show_comments=false&sharing=false&buying=false&download=false';
+  root.appendChild(iframe);
+
+  var api = document.createElement('script');
+  api.src = 'https://w.soundcloud.com/player/api.js';
+  api.onload = start;
+  document.head.appendChild(api);
+
+  render();
+})();

@@ -1,7 +1,7 @@
 name: Le Soundboard Laurent Garnier
 markdown: kramdown
 highlighter: rouge
-exclude: [README.md]
+exclude: [README.md, tools]
 
 # Where the site is published; used for share links and preview images.
 # Include the full path, e.g. https://lesoundboard.com/ (the trailing slash is optional).

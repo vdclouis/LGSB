@@ -1,0 +1,19 @@
+# It Is What It Is seasons on SoundCloud, oldest first. The player plays
+# them in this order; within a season it follows the playlist order.
+# Season 1 isn't on SoundCloud. Season 8 also exists in English
+# (/sets/it-is-what-it-is-season-08); this uses the original French one.
+
+- season: 2
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-season-02
+- season: 3
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-laurent
+- season: 4
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-saison-4
+- season: 5
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-saison-5
+- season: 6
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-saison-6
+- season: 7
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-saison-7
+- season: 8
+  url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-saison-08

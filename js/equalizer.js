@@ -1,30 +1,39 @@
-// Drives the equalizer above the head from the sound that is playing.
+// Drives the equalizer above the head from whatever is playing.
 //
-// Every <audio> element is routed through one Web Audio analyser. While a
-// clip plays, each column shows the loudness of one frequency band, lows on
-// the left and highs on the right, in whole segments like an LED meter.
-// When the sound stops the bars fall back and the CSS idle loop takes over.
+// Soundboard clips: every <audio> element is routed through one Web Audio
+// analyser, and each column shows the loudness of one frequency band, lows
+// on the left and highs on the right, in whole segments like an LED meter.
 //
-// Browsers without Web Audio, and people who prefer reduced motion, keep the
-// plain behaviour: the clip plays and the bars stay as the CSS draws them.
+// The It Is What It Is show (js/player.js): it plays inside SoundCloud's
+// embed, whose sound the page cannot analyse. What the page can read is the
+// show's waveform, which SoundCloud publishes: one loudness value every few
+// seconds. So the bars play a steady house groove (kick in the lows,
+// hi-hats in the highs, the mids in between) and the show's real loudness
+// at that moment sets how high they go: quiet intros and breakdowns stay
+// low, the peaks fill the columns.
+//
+// A clip wins over the show. With nothing playing, the CSS idle loop runs.
+//
+// People who prefer reduced motion keep the still artwork. Browsers without
+// Web Audio play clips unrouted, and the bars only follow the show.
 (function () {
-  var AudioCtx = window.AudioContext || window.webkitAudioContext;
   var reduceMotion = window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var eq = document.querySelector('.eq');
-  if (!AudioCtx || reduceMotion || !eq) return;
+  if (reduceMotion || !eq) return;
 
   // Routing a clip through Web Audio puts it in Web Audio's audio session.
   // On iOS that session is muted by the ring/silent switch, which a plain
   // <audio> element is not. Ask for the media-playback session instead
   // (Safari 16.4+). Older iOS has no way to ask, so there the clips play
-  // unrouted and the bars keep their CSS loop.
+  // unrouted.
+  var AudioCtx = window.AudioContext || window.webkitAudioContext;
   var ios = /iP(hone|ad|od)/.test(navigator.platform) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   if (navigator.audioSession) {
     try { navigator.audioSession.type = 'playback'; } catch (e) {}
   } else if (ios) {
-    return;
+    AudioCtx = null;
   }
 
   var bars = eq.querySelectorAll('span');
@@ -39,13 +48,16 @@
   // column. Measured on the 15 clips: the lows are always loud and the highs
   // mostly quiet, so each column gets its own range to keep all five moving.
   var RANGE = [[0.45, 0.80], [0.25, 0.70], [0.08, 0.50], [0.04, 0.48], [0.03, 0.50]];
-  // How many segments a column may drop per second once the band goes quiet.
+  // How many segments a column may drop per second once its level falls.
   var FALL = 14;
   // How long the bars wait after the last sound before handing back to CSS.
   var IDLE_AFTER = 250;
+  // The groove for the show, in beats per minute.
+  var BPM = 124;
 
   var ctx, analyser, data, frame, last, quietSince;
   var shown = [0, 0, 0, 0, 0];
+  var show = { audible: false, position: 0, at: 0, duration: 0, loudness: null };
 
   function inset(n) {
     // Same clip as the CSS keyframes: hide 7 - n segment pitches, and put the
@@ -53,12 +65,69 @@
     return 'inset(' + ((SEGMENTS - n) * 100 / SEGMENTS + 2.5429).toFixed(4) + '% 0 0 0)';
   }
 
-  function anyPlaying() {
+  // A clip routed through the analyser that is playing now.
+  function clipPlaying() {
     var sounds = document.getElementsByTagName('audio');
     for (var i = 0; i < sounds.length; i++) {
-      if (!sounds[i].paused && !sounds[i].ended) return true;
+      if (sounds[i].eqSource && !sounds[i].paused && !sounds[i].ended) return true;
     }
     return false;
+  }
+
+  // Segments per column from the analyser.
+  function clipTargets() {
+    analyser.getByteFrequencyData(data);
+    var targets = [];
+    for (var i = 0; i < bars.length; i++) {
+      var sum = 0, from = BANDS[i][0], to = BANDS[i][1];
+      for (var b = from; b < to; b++) sum += data[b];
+      var level = sum / (to - from) / 255;
+      var lo = RANGE[i][0], hi = RANGE[i][1];
+      targets.push(1 + Math.round((level - lo) / (hi - lo) * (SEGMENTS - 1)));
+    }
+    return targets;
+  }
+
+  // A fixed pseudo-random number in [0, 1) for a sixteenth note and column,
+  // so the groove varies from step to step but never flickers within one.
+  function chance(step, column) {
+    var x = Math.sin(step * 12.9898 + column * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  }
+
+  // Loudness of the show (0.15-1) at a position, from its waveform.
+  function loudnessAt(ms) {
+    var samples = show.loudness;
+    if (!samples || !show.duration) return 0.75;
+    var at = Math.min(samples.length - 1, Math.max(0, ms / show.duration * samples.length));
+    var i = Math.floor(at), f = at - i;
+    var next = samples[Math.min(samples.length - 1, i + 1)];
+    return samples[i] + (next - samples[i]) * f;
+  }
+
+  // Segments per column for the show: the groove at this point of the show,
+  // scaled by how loud the show is there. The beat follows the show's
+  // position, so it stops on pause and moves with a seek.
+  function showTargets(now) {
+    var ms = show.position + (now - show.at);
+    if (show.duration) ms = Math.min(ms, show.duration);
+    var beats = ms / (60000 / BPM);
+    var step = Math.floor(beats * 4); // sixteenth notes
+    var kick = Math.exp(-(beats % 1) * 5); // on every beat, then decays
+    var eighth = (beats * 2) % 1;
+    var offbeat = Math.floor(beats * 2) % 2 === 1;
+    var hat = Math.exp(-eighth * 8) * (offbeat ? 1 : 0.45); // open on the "and"
+    var levels = [
+      0.35 + 0.65 * kick,
+      0.25 + 0.5 * kick + 0.25 * chance(step, 1),
+      0.3 + 0.2 * kick + 0.5 * chance(step, 2),
+      0.2 + 0.45 * hat + 0.35 * chance(step, 3),
+      0.1 + 0.7 * hat + 0.2 * chance(step, 4)
+    ];
+    var loud = loudnessAt(ms);
+    return levels.map(function (level) {
+      return 1 + Math.round(level * loud * (SEGMENTS - 1));
+    });
   }
 
   function stop() {
@@ -71,16 +140,15 @@
   function draw(now) {
     var dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
     last = now;
-    analyser.getByteFrequencyData(data);
+
+    var clip = analyser && clipPlaying();
+    var source = clip ? 'clip' : show.audible ? 'show' : null;
+    var targets = source === 'clip' ? clipTargets() :
+      source === 'show' ? showTargets(now) : [1, 1, 1, 1, 1];
 
     var settled = true;
     for (var i = 0; i < bars.length; i++) {
-      var sum = 0, from = BANDS[i][0], to = BANDS[i][1];
-      for (var b = from; b < to; b++) sum += data[b];
-      var level = sum / (to - from) / 255;
-      var lo = RANGE[i][0], hi = RANGE[i][1];
-      var target = 1 + Math.round((level - lo) / (hi - lo) * (SEGMENTS - 1));
-      target = Math.max(1, Math.min(SEGMENTS, target));
+      var target = Math.max(1, Math.min(SEGMENTS, targets[i]));
       // Rise at once, fall at a steady rate, like a meter with peak release.
       shown[i] = target >= shown[i] ? target : Math.max(target, shown[i] - FALL * dt);
       var n = Math.max(1, Math.round(shown[i]));
@@ -88,7 +156,7 @@
       if (n > 1) settled = false;
     }
 
-    if (anyPlaying()) {
+    if (source) {
       quietSince = null;
     } else if (settled) {
       quietSince = quietSince || now;
@@ -97,7 +165,18 @@
     frame = requestAnimationFrame(draw);
   }
 
+  function run() {
+    if (frame) return;
+    eq.classList.add('live');
+    last = null;
+    quietSince = null;
+    shown = [0, 0, 0, 0, 0];
+    frame = requestAnimationFrame(draw);
+  }
+
+  // A clip is about to play: route it through the analyser.
   function connect(sound) {
+    if (!AudioCtx) return;
     if (!ctx) {
       ctx = new AudioCtx();
       analyser = ctx.createAnalyser();
@@ -119,14 +198,42 @@
       sound.eqSource = ctx.createMediaElementSource(sound);
       sound.eqSource.connect(analyser);
     }
-    if (!frame) {
-      eq.classList.add('live');
-      last = null;
-      quietSince = null;
-      shown = [0, 0, 0, 0, 0];
-      frame = requestAnimationFrame(draw);
-    }
+    run();
   }
 
-  window.equalizer = { connect: connect };
+  // Waveform values run from silence to the loudest point of the show.
+  // Spread them over 0.15-1 between the show's quietest tenth and its peak,
+  // so the bars react to the show's own dynamics.
+  function normalise(samples) {
+    if (!samples || !samples.length) return null;
+    var sorted = samples.slice().sort(function (a, b) { return a - b; });
+    var floor = sorted[Math.floor(sorted.length * 0.1)];
+    var peak = sorted[sorted.length - 1];
+    var span = Math.max(1, peak - floor);
+    return samples.map(function (s) {
+      return 0.15 + 0.85 * Math.max(0, Math.min(1, (s - floor) / span));
+    });
+  }
+
+  // The player reports on the show. Any of: audible (playing and not
+  // muted), position and duration in ms, and waveform (an array of
+  // numbers, or null while it loads).
+  function setShow(state) {
+    var now = performance.now();
+    if ('position' in state) {
+      show.position = state.position;
+      show.at = now;
+    }
+    if ('audible' in state && state.audible !== show.audible) {
+      // Hold the position where it was when the show stopped or started.
+      if (show.audible) show.position += now - show.at;
+      show.audible = state.audible;
+      show.at = now;
+    }
+    if ('duration' in state) show.duration = state.duration;
+    if ('waveform' in state) show.loudness = normalise(state.waveform);
+    if (show.audible) run();
+  }
+
+  window.equalizer = { connect: connect, show: setShow };
 })();
