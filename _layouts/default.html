@@ -14,16 +14,28 @@
 		{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif %}
 		<!-- facebook og -->
 		<meta property="og:url" content="{{ public_url }}">
-		<meta property="og:type" content="website">
+		<!-- A video type, or Discord won't play the video. -->
+		<meta property="og:type" content="video.other">
 		<meta property="og:title" content="Le soundboard de Laurent Garnier">
-		<meta property="og:image" content="{{ public_url }}img/opengraph.jpg">
+		<!-- The preview card (tools/og-video makes both). Everyone shows the still; Messages,
+		     Discord and Telegram play the video, where the equalizer's bars dance. -->
+		<meta property="og:image" content="{{ public_url }}img/og-image.jpg">
+		<meta property="og:image:width" content="1200">
+		<meta property="og:image:height" content="630">
+		<meta property="og:image:alt" content="Laurent Garnier's head under an equalizer, beside the title Le soundboard Laurent Garnier, on orange">
+		<meta property="og:video" content="{{ public_url }}img/og-video.mp4">
+		<meta property="og:video:secure_url" content="{{ public_url }}img/og-video.mp4">
+		<meta property="og:video:type" content="video/mp4">
+		<meta property="og:video:width" content="1200">
+		<meta property="og:video:height" content="630">
 		<meta property="og:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
 		<!-- twitter card -->
-		<meta name="twitter:card" content="summary">
+		<meta name="twitter:card" content="summary_large_image">
 		<meta name="twitter:url" content="{{ public_url }}">
 		<meta name="twitter:title" content="Le soundboard de Laurent Garnier">
 		<meta name="twitter:description" content="Soundboard of Laurent Garnier. Based on his podcast - It is what it is.">
-		<meta name="twitter:image" content="{{ public_url }}img/opengraph.jpg">
+		<meta name="twitter:image" content="{{ public_url }}img/og-image.jpg">
+		<meta name="twitter:image:alt" content="Laurent Garnier's head under an equalizer, beside the title Le soundboard Laurent Garnier, on orange">
 		<meta name="twitter:site" content="@integralstudios">
 		<meta name="twitter:creator" content="@laurentgarnier">
 		<!-- icons: linked explicitly, so they work under /LGSB/ and not only at a domain root -->

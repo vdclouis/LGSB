@@ -25,9 +25,26 @@ itself:
 | `data/iiwii-tracks.json` | Each show's tracks, with estimated start times |
 | `tools/iiwii-tracks/` | The scripts that make that file (not published) |
 | `audio/` | The MP3 clips |
+| `img/og-image.jpg`, `img/og-video.mp4` | The link preview: a still, and a video of its bars dancing |
+| `tools/og-video/` | Makes them (not published) |
 
 `public_url` in `_config.yml` sets the address used in share links and
 preview images.
+
+## Update the link preview
+
+Shared links show a card: the head under its equalizer and the title, on
+orange. Every platform shows the still; Messages, Discord and Telegram play
+the video instead, with the bars running the equalizer's loop. Both are
+made from `tools/og-video/card.html`, so after changing the head, the
+title or the equalizer, remake them with Node 20 or later, Google Chrome
+and ffmpeg:
+
+```bash
+cd tools/og-video
+npm install
+node capture.mjs
+```
 
 ## Add a sound
 
