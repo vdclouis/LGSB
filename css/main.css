@@ -643,14 +643,45 @@ aside .head img {
 	from { opacity: 0; transform: scaleX(0.5); }
 }
 
-.player-volume .icon-muted,
-.player-volume [aria-pressed="true"] .icon-volume {
-	display: none;
+/* Volume icon: its waves show the level (data-level, set by
+   js/player.js): both above half, the inner one alone below, and a cross
+   at zero or muted. Dragging the slider folds each wave in or out as it
+   passes its step. Muting with the button is choreographed (.toggled,
+   for a moment after the tap): the waves fold into the speaker, the outer
+   one first, then the cross is drawn stroke by stroke; unmuting wipes the
+   cross and sends the waves back out, the inner one first. */
+.player-vol .w1,
+.player-vol .w2 {
+	transform-box: view-box;
+	transform-origin: 10px 10px;
+	transition: opacity 180ms cubic-bezier(0.23, 1, 0.32, 1), transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.player-volume [aria-pressed="true"] .icon-muted {
-	display: block;
+.player-vol[data-level="1"] .w2,
+.player-vol[data-level="0"] .w1,
+.player-vol[data-level="0"] .w2 {
+	opacity: 0;
+	transform: scale(.6);
 }
+
+.player-vol .x1,
+.player-vol .x2 {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	transition: stroke-dashoffset 100ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.player-vol[data-level="0"] .x1,
+.player-vol[data-level="0"] .x2 {
+	stroke-dashoffset: 0;
+	transition-duration: 140ms;
+}
+
+.player-vol.toggled[data-level="0"] .w1 { transition-delay: 50ms; }
+.player-vol.toggled[data-level="0"] .x1 { transition-delay: 120ms; }
+.player-vol.toggled[data-level="0"] .x2 { transition-delay: 170ms; }
+.player-vol.toggled:not([data-level="0"]) .w1 { transition-duration: 220ms; transition-delay: 80ms; }
+.player-vol.toggled:not([data-level="0"]) .w2 { transition-duration: 220ms; transition-delay: 130ms; }
 
 /* Play and pause sit on top of each other and crossfade: the new icon
    grows from half size out of a blur as the old one shrinks into one, so
@@ -752,6 +783,8 @@ aside .head img {
 	.player-play svg { transition: opacity 150ms ease; transform: none !important; filter: none !important; }
 	.player-skip .out, .player-skip .in { animation: none !important; }
 	.player-shuffle-dot { transform: none; transition: opacity 150ms ease; }
+	.player-vol .w1, .player-vol .w2, .player-vol .x1, .player-vol .x2 { transform: none !important; stroke-dashoffset: 0 !important; transition: opacity 150ms ease !important; }
+	.player-vol:not([data-level="0"]) .x1, .player-vol:not([data-level="0"]) .x2 { opacity: 0; }
 	.player input[type="range"]::-webkit-slider-thumb { transition: opacity 150ms ease; }
 	.player input[type="range"]::-moz-range-thumb { transition: opacity 150ms ease; }
 	.player-volume-pop { transform: none; }

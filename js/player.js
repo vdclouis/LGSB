@@ -67,6 +67,7 @@
   var afterLoad = null;  // what to do once a newly loaded season is ready
   var volume = 100;
   var muted = false;
+  var volIcon = ui.mute.querySelector('.player-vol');
   var ducked = false;     // a soundboard clip is playing
   var level = 100;        // the embed's volume now, 0-100
   var fadeTimer;
@@ -337,6 +338,8 @@
     ui.mute.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son');
     ui.volume.value = muted ? 0 : volume;
     ui.volume.style.setProperty('--level', muted ? 0 : volume / 100);
+    var heard = muted ? 0 : volume;
+    volIcon.setAttribute('data-level', heard > 50 ? 2 : heard > 0 ? 1 : 0);
   }
 
   // Read the show that is now loaded: title, link, length. In a long
@@ -604,7 +607,13 @@
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
     reshuffle();
   });
+  var toggledTimer = null;
   ui.mute.addEventListener('click', function () {
+    // Choreograph this change (see .toggled in css/main.css); slider drags
+    // stay immediate.
+    volIcon.classList.add('toggled');
+    clearTimeout(toggledTimer);
+    toggledTimer = setTimeout(function () { volIcon.classList.remove('toggled'); }, 450);
     if (muted) {
       muted = false;
       if (volume === 0) volume = 100;
