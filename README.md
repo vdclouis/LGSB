@@ -51,7 +51,9 @@ show's waveform dips (Laurent talking between tracks) and keeping each
 track close to its length. The first track comes after the show's intro
 (a jingle of about 33 seconds, then usually Laurent talking), which runs
 from half a minute to a few minutes. Times can be off by a minute or more, and a
-track can be missed in a seamless mix; the list says they're estimates.
+track can be missed in a seamless mix; hovering the track name says it's
+an estimate. Names are put in title case (`casing.mjs`), since the
+descriptions write artists in capitals and titles in lower case.
 
 To rebuild it after new shows go up, with Node 18 or later:
 

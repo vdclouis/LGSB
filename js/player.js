@@ -19,7 +19,7 @@
 //   playing in it (the show's name stays through its intro); the old name
 //   blurs away as the new one rises in. Like a car radio's RDS display,
 //   the show's name comes back for a few seconds now and then.
-//   Clicking the track opens the show's tracklist. The shows' descriptions
+//   The shows' descriptions
 //   list their tracks but not when they play, so the start times in
 //   data/iiwii-tracks.json are estimates, made by tools/iiwii-tracks from
 //   each track's length and the show's waveform (dips where Laurent talks
@@ -33,7 +33,6 @@
   var ui = {
     titleRow: $('.player-title'),
     slots: root.querySelectorAll('.player-title-slot'),
-    showLink: $('[data-show-link]'),
     elapsed: $('[data-elapsed]'),
     duration: $('[data-duration]'),
     fill: $('.player-fill'),
@@ -44,9 +43,7 @@
     next: $('[data-next]'),
     shuffle: $('[data-shuffle]'),
     mute: $('[data-mute]'),
-    volume: $('[data-volume]'),
-    tracklist: $('#player-tracklist'),
-    tracks: $('[data-tracklist]')
+    volume: $('[data-volume]')
   };
 
   var RESTART_AFTER = 3000; // ms in: past this, previous restarts the show
@@ -81,7 +78,7 @@
   var activeSlot = 0;     // the title slot in view; the other is hidden
   var show = {            // the show named in the title row
     text: ui.slots[0].textContent.trim(),
-    href: ui.showLink.href
+    href: ui.slots[0].querySelector('a').href
   };
   var showSince = 0;      // when its name went up
   var nameHeld = false;   // ...and has been up long enough to give way
@@ -160,7 +157,6 @@
   function setShow(text, title, href) {
     if (text === show.text && href === show.href) return;
     show = { text: text, title: title, href: href || show.href };
-    ui.showLink.href = show.href;
     clearTimeout(revealTimer);
     nameHeld = false;
     nameBreak = false;
@@ -170,24 +166,14 @@
     cycle();
   }
 
-  // A track, ARTIST – title, as a button that opens the tracklist.
-  function trackLabel(t) {
-    return t[2] ? t[1] + ' – ' + t[2] : t[1];
-  }
+  // A track: Artist – Title.
   function trackName(i) {
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'player-title-track';
-    button.title = 'Estimé d’après la tracklist de l’émission';
-    button.setAttribute('aria-controls', 'player-tracklist');
-    button.setAttribute('aria-expanded', String(!ui.tracklist.hidden));
-    button.innerHTML = '<span class="player-title-track-name"></span>' +
-      '<svg class="player-title-chevron" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-    button.firstChild.textContent = trackLabel(tracks[i]);
-    button.addEventListener('click', function () {
-      showTracklist(ui.tracklist.hidden);
-    });
-    return button;
+    var t = tracks[i];
+    var name = document.createElement('span');
+    name.className = 'player-title-track';
+    name.title = 'Estimé d’après la tracklist de l’émission';
+    name.textContent = t[2] ? t[1] + ' – ' + t[2] : t[1];
+    return name;
   }
 
   // The title row names the track under the playhead once the show's name
@@ -208,10 +194,10 @@
 
   // The breaks, as on a car radio: after a track's name has been up a
   // while, the show's name comes back for a few seconds. Not while paused,
-  // while someone points at, focuses or has opened the title's tracklist,
-  // and not with Reduce Motion (then nothing changes by itself).
+  // while someone points at or focuses the title, and not with Reduce
+  // Motion (then nothing changes by itself).
   function holdingTitle() {
-    return hovering || !ui.tracklist.hidden || ui.titleRow.contains(document.activeElement);
+    return hovering || ui.titleRow.contains(document.activeElement);
   }
   function cycle() {
     clearTimeout(cycleTimer);
@@ -242,25 +228,19 @@
     if (seeking) nameBreak = false;
     if (i !== trackIndex) {
       trackIndex = i;
-      var items = ui.tracks.children;
-      for (var k = 0; k < items.length; k++) {
-        if (k === i) items[k].setAttribute('aria-current', 'true');
-        else items[k].removeAttribute('aria-current');
-      }
       nameBreak = false; // a new track gets its full time
       cycle();
     }
     updateTitle(!seeking);
   }
 
-  // Show the tracks of the show at this SoundCloud path, if it has any.
+  // Load the tracks of the show at this SoundCloud path, if it has any.
   function loadTracks(key) {
     if (key === showKey) return;
     showKey = key;
     tracks = null;
     trackIndex = -1;
     clearTimeout(revealTimer);
-    showTracklist(false);
     if (!tracklists) {
       tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
         return response.json();
@@ -269,31 +249,9 @@
     tracklists.then(function (all) {
       if (key !== showKey || !all[key] || !all[key].length) return;
       tracks = all[key];
-      ui.tracks.innerHTML = '';
-      tracks.forEach(function (t, k) {
-        var item = document.createElement('li');
-        var button = document.createElement('button');
-        button.type = 'button';
-        button.innerHTML = '<span class="player-tracklist-number"></span><span class="player-tracklist-name"></span><span class="player-tracklist-time"></span>';
-        button.children[0].textContent = ('0' + (k + 1)).slice(-2);
-        button.children[1].textContent = trackLabel(t);
-        button.children[2].textContent = clock(t[0] * 1000);
-        button.addEventListener('click', function () { playFrom(t[0] * 1000); });
-        item.appendChild(button);
-        ui.tracks.appendChild(item);
-      });
       renderTrack(seeking ? ui.seek.value / 1000 * durationMs : positionMs);
       revealTimer = setTimeout(revealTrack, Math.max(0, SHOW_NAME_FOR - (Date.now() - showSince)));
     });
-  }
-
-  function showTracklist(open) {
-    ui.tracklist.hidden = !open;
-    var button = ui.slots[activeSlot].querySelector('.player-title-track');
-    if (button) button.setAttribute('aria-expanded', String(open));
-    if (!open) return;
-    var current = ui.tracks.children[trackIndex];
-    if (current) current.scrollIntoView({ block: 'nearest' });
   }
 
   function setPlaying(value) {
@@ -571,17 +529,6 @@
     widget.seekTo(positionMs);
     render();
     tellEqualizer({ position: positionMs });
-  }
-
-  // From the tracklist: go to a track's (estimated) start, and play.
-  function playFrom(ms) {
-    if (!widget || !durationMs) return;
-    positionMs = ms;
-    widget.seekTo(ms);
-    render();
-    tellEqualizer({ position: ms });
-    userPaused = false;
-    if (!playing) widget.play();
   }
 
   ui.seek.addEventListener('input', function () {

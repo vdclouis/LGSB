@@ -1,9 +1,11 @@
 // Step 4: estimate when each track starts and write data/iiwii-tracks.json,
-// which js/player.js reads: { "laurent-garnier/<show>": [[start s, artist, title], ...] }.
+// which js/player.js reads: { "laurent-garnier/<show>": [[start s, artist, title], ...] },
+// with names in title case (casing.mjs).
 import fs from 'fs';
 import path from 'path';
 import { parse } from './parse.mjs';
 import { align } from './align.mjs';
+import { titleCase } from './casing.mjs';
 const here = path.dirname(new URL(import.meta.url).pathname);
 const read = f => JSON.parse(fs.readFileSync(path.join(here, 'work', f), 'utf8'));
 const shows = read('shows.json'), waves = read('waves.json'), lengths = read('lengths.json');
@@ -16,7 +18,7 @@ for (const s of shows) {
   if (!tracks.length || !waves[s.url]) continue;
   const a = align(tracks, waves[s.url], s.duration / 1000);
   if (!a) continue;
-  out[s.url.replace(/^https:\/\/soundcloud\.com\//, '')] = tracks.map((t, i) => [a.starts[i].t, t.artist, t.title]);
+  out[s.url.replace(/^https:\/\/soundcloud\.com\//, '')] = tracks.map((t, i) => [a.starts[i].t, titleCase(t.artist), titleCase(t.title)]);
   intros.push(a.starts[0].t);
   shows_++; tracks_ += tracks.length; known += tracks.filter(t => t.seconds).length; onDip += a.starts.slice(1).filter(x => x.onDip).length;
 }
