@@ -680,10 +680,13 @@ aside .head img {
 }
 
 /* Wide screens: a 22.5% sidebar leaves tiles of 310px or more, enough for
-   the longest label on one line. */
+   the longest label on one line. It stops growing at 440px (a window about
+   1950px wide), so on big displays the head, title and player don't sit in
+   a wide orange band; the tiles take the rest. */
 @media only screen and (min-width: 1200px) {
 	aside {
 		width: 22.5%;
+		max-width: 440px;
 	}
 }
 
