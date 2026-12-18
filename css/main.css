@@ -407,7 +407,7 @@ aside .head img {
 	border-radius: 50%;
 	background: white;
 	opacity: 0;
-	transition: opacity 150ms ease;
+	transition: opacity 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 	-webkit-appearance: none;
 	appearance: none;
 }
@@ -419,7 +419,7 @@ aside .head img {
 	border-radius: 50%;
 	background: white;
 	opacity: 0;
-	transition: opacity 150ms ease;
+	transition: opacity 150ms ease, transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
 .player input[type="range"]:focus-visible {
@@ -435,12 +435,16 @@ aside .head img {
 	opacity: 1;
 }
 
+/* The grabber shows on hover (below) and with keyboard focus, and grows
+   while it's held: pressed and dragged with a mouse or a finger. */
 .player.scrubbing .player-bar input[type="range"]::-webkit-slider-thumb {
 	opacity: 1;
+	transform: scale(1.4);
 }
 
 .player.scrubbing .player-bar input[type="range"]::-moz-range-thumb {
 	opacity: 1;
+	transform: scale(1.4);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -607,6 +611,8 @@ aside .head img {
 
 @media (prefers-reduced-motion: reduce) {
 	.player-button:active { transform: none; }
+	.player input[type="range"]::-webkit-slider-thumb { transition: opacity 150ms ease; }
+	.player input[type="range"]::-moz-range-thumb { transition: opacity 150ms ease; }
 	.player-volume-pop { transform: none; }
 }
 
