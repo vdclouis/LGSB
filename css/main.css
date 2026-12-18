@@ -278,11 +278,60 @@ aside .head img {
 	to { opacity: 0; transform: translateY(-6px); filter: blur(4px); }
 }
 
+/* After next or previous, the new show's names slide in the way you
+   went (next: out to the left, in from the right), still a wave in
+   reading order. Other changes keep the rise. */
+.player-slot.leave.to-next {
+	animation: player-slot-out-next 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.player-slot.leave.to-prev {
+	animation: player-slot-out-prev 260ms cubic-bezier(0.23, 1, 0.32, 1) both;
+}
+
+.player-slot.enter.from-next,
+.player-slot.enter.from-prev {
+	animation: player-slot-in-next 420ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both;
+}
+
+.player-slot.enter.from-prev {
+	animation-name: player-slot-in-prev;
+}
+
+.player-title .player-slot.enter.from-next,
+.player-title .player-slot.enter.from-prev {
+	animation-delay: 140ms;
+}
+
+@keyframes player-slot-out-next {
+	from { opacity: 1; transform: none; filter: none; }
+	to { opacity: 0; transform: translateX(-20px); filter: blur(4px); }
+}
+
+@keyframes player-slot-out-prev {
+	from { opacity: 1; transform: none; filter: none; }
+	to { opacity: 0; transform: translateX(20px); filter: blur(4px); }
+}
+
+@keyframes player-slot-in-next {
+	from { opacity: 0; transform: translateX(24px); filter: blur(6px); }
+}
+
+@keyframes player-slot-in-prev {
+	from { opacity: 0; transform: translateX(-24px); filter: blur(6px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.player-slot.enter,
 	.player-artist .player-slot.enter,
-	.player-title .player-slot.enter { animation: player-slot-fade-in 200ms ease both; }
-	.player-slot.leave { animation: player-slot-fade-out 150ms ease both; }
+	.player-title .player-slot.enter,
+	.player-slot.enter.from-next,
+	.player-slot.enter.from-prev,
+	.player-title .player-slot.enter.from-next,
+	.player-title .player-slot.enter.from-prev { animation: player-slot-fade-in 200ms ease both; }
+	.player-slot.leave,
+	.player-slot.leave.to-next,
+	.player-slot.leave.to-prev { animation: player-slot-fade-out 150ms ease both; }
 }
 
 @keyframes player-slot-fade-in {
@@ -531,6 +580,42 @@ aside .head img {
 	}
 }
 
+/* Next and previous: the arrows squash into the bar and fresh ones
+   unfold from behind. Each icon has two sets of arrows, clipped at the
+   bar; js/player.js alternates kick-a and kick-b to replay it. Drawn
+   as next; previous is the same icon mirrored. */
+.player-skip .out {
+	opacity: 0;
+	transform-origin: 18.2px 10px;
+}
+
+.player-skip .in {
+	transform-origin: 3.3px 10px;
+}
+
+.player-skip.kick-a .out { animation: player-squash-a 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.player-skip.kick-b .out { animation: player-squash-b 200ms cubic-bezier(0.23, 1, 0.32, 1) both; }
+.player-skip.kick-a .in { animation: player-unfold-a 260ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both; }
+.player-skip.kick-b .in { animation: player-unfold-b 260ms cubic-bezier(0.23, 1, 0.32, 1) 60ms both; }
+
+@keyframes player-squash-a {
+	from { opacity: 1; transform: none; }
+	to { opacity: 0; transform: scaleX(0.15); }
+}
+
+@keyframes player-squash-b {
+	from { opacity: 1; transform: none; }
+	to { opacity: 0; transform: scaleX(0.15); }
+}
+
+@keyframes player-unfold-a {
+	from { opacity: 0; transform: scaleX(0.5); }
+}
+
+@keyframes player-unfold-b {
+	from { opacity: 0; transform: scaleX(0.5); }
+}
+
 .player-volume .icon-muted,
 .player-volume [aria-pressed="true"] .icon-volume {
 	display: none;
@@ -638,6 +723,7 @@ aside .head img {
 @media (prefers-reduced-motion: reduce) {
 	.player-button:active { transform: none; }
 	.player-play svg { transition: opacity 150ms ease; transform: none !important; filter: none !important; }
+	.player-skip .out, .player-skip .in { animation: none !important; }
 	.player input[type="range"]::-webkit-slider-thumb { transition: opacity 150ms ease; }
 	.player input[type="range"]::-moz-range-thumb { transition: opacity 150ms ease; }
 	.player-volume-pop { transform: none; }

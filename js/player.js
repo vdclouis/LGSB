@@ -157,15 +157,15 @@
   // into the hidden slot, which rises into view as the other blurs away
   // (css/main.css); without animate, as while scrubbing, the swap is
   // instant.
-  function swap(l, key, node, animate) {
+  function swap(l, key, node, animate, dir) {
     if (key === l.key) return;
     l.key = key;
     var outgoing = l.slots[l.active];
     var incoming = l.slots[1 - l.active];
     var hadFocus = outgoing.contains(document.activeElement);
     incoming.replaceChildren(node);
-    incoming.className = 'player-slot' + (animate ? ' enter' : '');
-    outgoing.className = 'player-slot ' + (animate ? 'leave' : 'gone');
+    incoming.className = 'player-slot' + (animate ? ' enter' + (dir ? ' from-' + dir : '') : '');
+    outgoing.className = 'player-slot ' + (animate ? 'leave' + (dir ? ' to-' + dir : '') : 'gone');
     incoming.inert = false;
     incoming.removeAttribute('aria-hidden');
     outgoing.inert = true;
@@ -175,13 +175,13 @@
   }
 
   // Name the show (i < 0: Laurent Garnier and the show) or track i (its
-  // artist and title).
-  function setTitle(i, animate) {
+  // artist and title). dir ('next' or 'prev') slides them that way.
+  function setTitle(i, animate, dir) {
     var t = i < 0 ? null : tracks[i];
-    if (t && t[2]) swap(lines.artist, 'track:' + t[1], trackPart(t[1]), animate);
-    else swap(lines.artist, 'laurent', laurent.cloneNode(true), animate);
-    if (t) swap(lines.title, 'track:' + i, trackPart(t[2] || t[1]), animate);
-    else swap(lines.title, 'show:' + show.href, showName(), animate);
+    if (t && t[2]) swap(lines.artist, 'track:' + t[1], trackPart(t[1]), animate, dir);
+    else swap(lines.artist, 'laurent', laurent.cloneNode(true), animate, dir);
+    if (t) swap(lines.title, 'track:' + i, trackPart(t[2] || t[1]), animate, dir);
+    else swap(lines.title, 'show:' + show.href, showName(), animate, dir);
   }
 
   // The show's name, linking to it on SoundCloud.
@@ -204,7 +204,10 @@
     nameBreak = false;
     shownTrack = -1;
     showSince = Date.now();
-    setTitle(-1, true);
+    // A show that arrives soon after next or previous slides in that way.
+    var dir = skipped && Date.now() - skipped.at < 8000 ? skipped.dir : null;
+    skipped = null;
+    setTitle(-1, true, dir);
     cycle();
   }
 
@@ -550,8 +553,19 @@
     if (playing) widget.pause();
     else widget.play();
   });
-  ui.next.addEventListener('click', next);
-  ui.prev.addEventListener('click', previous);
+  // Next and previous: the arrows squash into the bar (css/main.css), and
+  // the show they bring slides in from that side.
+  var skipped = null;
+  function skip(button, dir, then) {
+    var icon = button.querySelector('.player-skip');
+    var kick = icon.classList.contains('kick-a') ? 'kick-b' : 'kick-a';
+    icon.classList.remove('kick-a', 'kick-b');
+    icon.classList.add(kick);
+    skipped = { dir: dir, at: Date.now() };
+    then();
+  }
+  ui.next.addEventListener('click', function () { skip(ui.next, 'next', next); });
+  ui.prev.addEventListener('click', function () { skip(ui.prev, 'prev', previous); });
   ui.shuffle.addEventListener('click', function () {
     shuffle = !shuffle;
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
