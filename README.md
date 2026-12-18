@@ -19,7 +19,11 @@ itself:
 | `index.html` | Generates the tiles and `<audio>` elements from that list |
 | `_layouts/default.html` | Page shell: head, sidebar, `playSound()` |
 | `css/main.css` | All styles, including the CSS equalizer |
-| `js/equalizer.js` | Drives the equalizer from the playing clip (Web Audio) |
+| `js/equalizer.js` | Drives the equalizer from the playing clip (Web Audio) or show |
+| `js/player.js` | The *It Is What It Is* player in the sidebar (SoundCloud embed) |
+| `_data/iiwii.yml` | The player's seasons: one SoundCloud playlist each, in order |
+| `data/iiwii-tracks.json` | Each show's tracks, with estimated start times |
+| `tools/iiwii-tracks/` | The scripts that make that file (not published) |
 | `audio/` | The MP3 clips |
 
 `public_url` in `_config.yml` sets the address used in share links and
@@ -36,6 +40,30 @@ preview images.
    ```
 
 The list order is the tile order.
+
+## Update the show tracklists
+
+The player names the track playing in a show. The shows' SoundCloud
+descriptions list their tracks but not when each one starts, so
+`tools/iiwii-tracks` estimates it: it looks up each track's length on
+Deezer, then fits the tracks into the show, putting the changes where the
+show's waveform dips (Laurent talking between tracks) and keeping each
+track close to its length. The first track comes after the show's intro
+(a jingle of about 33 seconds, then usually Laurent talking), which runs
+from half a minute to a few minutes. Times can be off by a minute or more, and a
+track can be missed in a seamless mix; hovering the track name says it's
+an estimate. Names are put in title case (`casing.mjs`), since the
+descriptions write artists in capitals and titles in lower case.
+
+To rebuild it after new shows go up, with Node 18 or later:
+
+1. Run the site locally, paste `tools/iiwii-tracks/collect.js` into the
+   browser console, and move the `shows.json` it downloads to
+   `tools/iiwii-tracks/work/`.
+2. `node tools/iiwii-tracks/waveforms.mjs`
+3. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
+   it keeps what it found in `work/`, so a rerun only looks up new ones)
+4. `node tools/iiwii-tracks/build.mjs`, which writes `data/iiwii-tracks.json`
 
 ## Run it locally
 
