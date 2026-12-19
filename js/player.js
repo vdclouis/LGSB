@@ -215,6 +215,17 @@
     skipped = null;
     setTitle(-1, true, dir);
     cycle();
+    updateTab();
+  }
+
+  // Name the tab after what plays (js/title.js): the track under the
+  // playhead, or the show before its first track; nothing while paused.
+  // It follows the track only, not the show's name breaks in the player.
+  function updateTab() {
+    if (!window.tabTitle) return;
+    var t = tracks && trackIndex >= 0 ? tracks[trackIndex] : null;
+    var text = t ? (t[2] ? t[1] + ' – ' + t[2] : t[1]) : show.text;
+    window.tabTitle.show(playing ? text : null);
   }
 
   // A track's artist or title.
@@ -291,6 +302,7 @@
       trackIndex = i;
       nameBreak = false; // a new track gets its full time
       cycle();
+      updateTab();
     }
     updateTitle(!seeking);
   }
@@ -302,6 +314,7 @@
     tracks = null;
     trackIndex = -1;
     clearTimeout(revealTimer);
+    updateTab();
     if (!tracklists) {
       tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
         return response.json();
@@ -323,6 +336,7 @@
     clearTimeout(iconTimer);
     showPause(value);
     ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
+    updateTab();
     tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
   }
 
@@ -582,6 +596,18 @@
   }
 
   // Controls.
+  // A clicked button keeps focus, so Space works it again, as on music
+  // sites. But :focus-visible turns on with the first key press, which
+  // would ring the button then. The ring is for finding your way with
+  // Tab, so a button that got focus from a click (not focus-visible at
+  // that moment) stays unringed until focus leaves it (css/main.css).
+  root.addEventListener('focusin', function (e) {
+    var b = e.target;
+    if (b.classList.contains('player-button') && !b.matches(':focus-visible')) b.dataset.clicked = '';
+  });
+  root.addEventListener('focusout', function (e) {
+    if (e.target.dataset) delete e.target.dataset.clicked;
+  });
   // The icon answers the tap at once: SoundCloud can take up to a second
   // to say it's playing. If it hasn't said so in a few seconds (a blocked
   // or failed play), the icon goes back to what's true.

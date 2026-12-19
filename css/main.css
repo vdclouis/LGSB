@@ -602,10 +602,16 @@ aside .head img {
 	transform: scale(0.9);
 }
 
-.player-button:focus-visible {
+/* Not on a button focused by a click (data-clicked, js/player.js): Space
+   still plays and pauses it, without a ring appearing. */
+.player-button:focus-visible:not([data-clicked]) {
 	outline: 2px solid #111;
 	outline-offset: -2px;
 	border-radius: 4px;
+}
+
+.player-button[data-clicked] {
+	outline: none; /* and not the browser's own ring either */
 }
 
 @media (hover: hover) and (pointer: fine) {
