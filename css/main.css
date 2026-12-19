@@ -39,14 +39,13 @@ html, body, .container, .site {
 	outline-offset: -6px;
 }
 
-h1, h2 {
+/* Title lockup, one heading: "Le soundboard" in white over "Laurent
+   Garnier" in the plus-darker dark red (see :root). */
+h1 {
 	margin: 0;
 	color: white;
 	text-transform: uppercase;
 }
-
-/* Title lockup: "Le soundboard" in white over "Laurent Garnier" in the
-   plus-darker dark red (see :root). */
 header {
 	display: block;
 	margin: 30px auto 0;
@@ -54,13 +53,15 @@ header {
 	font-family: 'Poppins', sans-serif;
 }
 
-h2 {
+.title-top {
+	display: block;
 	font-size: 24px;
 	font-weight: 700;
 	line-height: 33px;
 }
 
-h1 {
+.title-name {
+	display: block;
 	font-size: 44px;
 	font-weight: 800;
 	line-height: 40px;
@@ -172,6 +173,7 @@ aside .head {
 aside .head img {
 	display: block;
 	width: 100%;
+	height: auto;
 }
 
 /* It Is What It Is player, at the bottom of the sidebar (js/player.js).
@@ -859,11 +861,11 @@ aside .head img {
 
 /* Narrow phones: scale the title lockup down so it fits beside the head. */
 @media only screen and (max-width: 380px) {
-	h2 {
+	.title-top {
 		font-size: 18px;
 		line-height: 25px;
 	}
-	h1 {
+	.title-name {
 		font-size: 33px;
 		line-height: 30px;
 	}
