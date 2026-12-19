@@ -191,6 +191,20 @@
 		    sound.addEventListener('ended', sound.stopped);
 		  }
 
+		  // A clicked tile or player button keeps focus, so Space plays it
+		  // again, as on music sites. But :focus-visible turns on with the
+		  // first key press, which would ring the button then. The ring is for
+		  // finding your way with Tab, so a button that got focus from a click
+		  // (not focus-visible at that moment) stays unringed until focus
+		  // leaves it (data-clicked, css/main.css).
+		  document.addEventListener('focusin', function (e) {
+		    var b = e.target;
+		    if (b.matches('.tile button, .player-button') && !b.matches(':focus-visible')) b.dataset.clicked = '';
+		  });
+		  document.addEventListener('focusout', function (e) {
+		    if (e.target.dataset) delete e.target.dataset.clicked;
+		  });
+
 		  // iOS Safari only applies :active (the press scale) when the page
 		  // listens for touches.
 		  document.addEventListener('touchstart', function () {}, { passive: true });
