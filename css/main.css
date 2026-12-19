@@ -198,6 +198,19 @@ aside .head img {
 	text-decoration: none;
 }
 
+/* normalize.css rings every focused link, so clicking a name and coming
+   back from SoundCloud left it dotted. Ring it only when tabbing, like
+   the player's buttons and sliders. */
+.player a:focus {
+	outline: none;
+}
+
+.player a:focus-visible {
+	outline: 2px solid #111;
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
 .player-artist {
 	position: relative;
 	height: 21px;
