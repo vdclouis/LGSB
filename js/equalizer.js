@@ -12,7 +12,8 @@
 // at that moment sets how high they go: quiet intros and breakdowns stay
 // low, the peaks fill the columns.
 //
-// A clip wins over the show. With nothing playing, the CSS idle loop runs.
+// A clip wins over the show. With nothing playing, the bars settle back to
+// the original artwork's shape (css/main.css) and stay still.
 //
 // Others can follow the bars with equalizer.listen(fn): fn gets each
 // frame's segments per column (five numbers, 1-7), and null once nothing
@@ -56,6 +57,8 @@
   var RANGE = [[0.45, 0.80], [0.25, 0.70], [0.08, 0.50], [0.04, 0.48], [0.03, 0.50]];
   // How many segments a column may drop per second once its level falls.
   var FALL = 14;
+  // Segments per column at rest: the original artwork, as in css/main.css.
+  var REST = [5, 3, 7, 5, 3];
   // How long the bars wait after the last sound before handing back to CSS.
   var IDLE_AFTER = 250;
   // The groove for the show, in beats per minute.
@@ -66,7 +69,7 @@
 
   var ctx, analyser, data, frame, timer, running, last, quietSince;
   var listeners = [];
-  var shown = [0, 0, 0, 0, 0];
+  var shown = REST.slice();
   var show = { audible: false, position: 0, at: 0, duration: 0, loudness: null };
 
   function inset(n) {
@@ -169,7 +172,6 @@
   function stop() {
     cancel();
     running = false;
-    eq.classList.remove('live');
     for (var i = 0; i < bars.length; i++) bars[i].style.clipPath = '';
     tell(null);
   }
@@ -181,7 +183,7 @@
     var clip = analyser && clipPlaying();
     var source = clip ? 'clip' : show.audible ? 'show' : null;
     var targets = source === 'clip' ? clipTargets() :
-      source === 'show' ? showTargets(now) : [1, 1, 1, 1, 1];
+      source === 'show' ? showTargets(now) : REST;
 
     var settled = true;
     var levels = [];
@@ -192,7 +194,7 @@
       var n = Math.max(1, Math.round(shown[i]));
       bars[i].style.clipPath = inset(n);
       levels.push(n);
-      if (n > 1) settled = false;
+      if (n !== REST[i]) settled = false;
     }
     tell(levels);
 
@@ -208,10 +210,9 @@
   function run() {
     if (running) return;
     running = true;
-    eq.classList.add('live');
     last = null;
     quietSince = null;
-    shown = [0, 0, 0, 0, 0];
+    shown = REST.slice();
     next();
   }
 
