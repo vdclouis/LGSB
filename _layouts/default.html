@@ -5,13 +5,37 @@
 		<meta charset="utf-8">
 		<title>{{ page.title }}</title>
 		<meta name="author" content="Integral Studios">
-		<meta name="description" content="Le soundboard de Laurent Garnier : ses phrases cultes en un clic, et son émission It Is What It Is qui tourne en fond, saison après saison.">
-		<meta name="keywords" content="soundboard, laurent, garnier, it is what it is, podcast, le mouv, integral, studios">
+		{%- assign description = "Le soundboard de Laurent Garnier : ses phrases cultes en un clic, et son émission It Is What It Is qui tourne en fond, saison après saison." %}
+		<meta name="description" content="{{ description }}">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		{%- comment %} public_url works with or without a trailing slash. {% endcomment -%}
 		{%- assign public_url = site.public_url -%}
 		{%- assign last_char = public_url | slice: -1, 1 -%}
 		{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif %}
+		<!-- The page's one address, for search engines: it also answers at index.html. -->
+		<link rel="canonical" href="{{ public_url }}">
+		<!-- What the site is and who it's about, for search engines. -->
+		<script type="application/ld+json">
+		{
+			"@context": "https://schema.org",
+			"@type": "WebSite",
+			"name": {{ page.title | jsonify }},
+			"url": {{ public_url | jsonify }},
+			"inLanguage": "fr",
+			"description": {{ description | jsonify }},
+			"about": {
+				"@type": "Person",
+				"name": "Laurent Garnier",
+				"sameAs": [
+					"https://www.laurentgarnier.com/",
+					"https://soundcloud.com/laurent-garnier",
+					"https://fr.wikipedia.org/wiki/Laurent_Garnier",
+					"https://en.wikipedia.org/wiki/Laurent_Garnier"
+				]
+			},
+			"creator": { "@type": "Organization", "name": "Integral Studios" }
+		}
+		</script>
 		<!-- facebook og -->
 		<meta property="og:url" content="{{ public_url }}">
 		<!-- A video type, or Discord won't play the video. -->
@@ -51,7 +75,7 @@
 		<link rel="stylesheet" href="css/normalize.css">
 		<link rel="preconnect" href="https://fonts.googleapis.com">
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap">
+		<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700;800&display=swap">
 		<link rel="stylesheet" href="css/main.css">
 	</head>
 	
@@ -61,11 +85,13 @@
 				<aside>
 					<div class="head">
 						<div class="eq" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-						<img src="img/tete@2x.png" alt="" />
+						<img src="img/tete@2x.png" alt="" width="175" height="164" />
 					</div>
 					<header>
-						<h2>Le soundboard</h2>
-						<h1>Laurent <br> Garnier</h1>
+						<h1>
+							<span class="title-top">Le soundboard</span>
+							<span class="title-name">Laurent <br> Garnier</span>
+						</h1>
 					</header>
 					<!-- It Is What It Is player: SoundCloud sets, driven by js/player.js -->
 					<section class="player" aria-label="It Is What It Is">
