@@ -583,6 +583,18 @@
   }
 
   // Controls.
+  // A clicked button keeps focus, so Space works it again, as on music
+  // sites. But :focus-visible turns on with the first key press, which
+  // would ring the button then. The ring is for finding your way with
+  // Tab, so a button that got focus from a click (not focus-visible at
+  // that moment) stays unringed until focus leaves it (css/main.css).
+  root.addEventListener('focusin', function (e) {
+    var b = e.target;
+    if (b.classList.contains('player-button') && !b.matches(':focus-visible')) b.dataset.clicked = '';
+  });
+  root.addEventListener('focusout', function (e) {
+    if (e.target.dataset) delete e.target.dataset.clicked;
+  });
   // The icon answers the tap at once: SoundCloud can take up to a second
   // to say it's playing. If it hasn't said so in a few seconds (a blocked
   // or failed play), the icon goes back to what's true.
