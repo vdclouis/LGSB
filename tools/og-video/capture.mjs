@@ -1,8 +1,8 @@
 // Makes the link preview's video and still from card.html: the head under
 // its equalizer on the left, the title on the right, on orange.
 //
-// img/og-video.mp4: the bars run the site's idle loop (css/main.css, one
-// 4/4 bar at 120 BPM every 2 seconds), four times over, 8 seconds in all.
+// img/og-video.mp4: the bars run card.html's loop (one 4/4 bar at 120 BPM
+// every 2 seconds), four times over, 8 seconds in all.
 // It's 24 fps, so each sixteenth-note step (125 ms) lasts exactly 3 frames.
 // The video starts on a downbeat and ends just before one, so it loops
 // without a seam. Messages, Discord and Telegram play it in previews.
@@ -43,7 +43,7 @@ const page = await browser.newPage({
   reducedMotion: 'no-preference',
 });
 await page.goto(pathToFileURL(path.join(here, 'card.html')).href);
-// The idle loop's length, read from the bars' CSS animations, so the video
+// The loop's length, read from the bars' CSS animations, so the video
 // still loops cleanly if it changes.
 const LOOP = await page.evaluate(async () => {
   await document.fonts.ready;
