@@ -33,10 +33,16 @@ html, body, .container, .site {
 }
 
 /* Keyboard focus: a dark ring inside the tile, shown only when tabbing
-   (not on mouse or touch presses), so it reads on white, grey and orange. */
-.tile button:focus-visible {
+   (not on mouse or touch presses), so it reads on white, grey and orange.
+   Not on a tile focused by a click (data-clicked, _layouts/default.html):
+   Space still replays its clip, without a ring appearing. */
+.tile button:focus-visible:not([data-clicked]) {
 	outline: 3px solid #111;
 	outline-offset: -6px;
+}
+
+.tile button[data-clicked] {
+	outline: none; /* and not the browser's own ring either */
 }
 
 /* Title lockup, one heading: "Le soundboard" in white over "Laurent
@@ -602,8 +608,8 @@ aside .head img {
 	transform: scale(0.9);
 }
 
-/* Not on a button focused by a click (data-clicked, js/player.js): Space
-   still plays and pauses it, without a ring appearing. */
+/* Not on a button focused by a click (data-clicked, _layouts/default.html):
+   Space still plays and pauses it, without a ring appearing. */
 .player-button:focus-visible:not([data-clicked]) {
 	outline: 2px solid #111;
 	outline-offset: -2px;
