@@ -176,6 +176,25 @@ aside .head img {
 	height: auto;
 }
 
+/* The blink: img/blink@2x.png holds two frames of the eyes, half-closed
+   on top and closed below, made from the photo by tools/blink/make.py.
+   They cover the photo's box from (34, 54) to (256, 104), in its 350x328
+   pixels. Hidden unless the animation shows a frame. */
+.face {
+	position: relative;
+}
+
+.blink {
+	position: absolute;
+	left: 9.7143%;   /* 34 / 350 */
+	top: 16.4634%;   /* 54 / 328 */
+	width: 63.4286%; /* 222 / 350 */
+	height: 15.2439%; /* 50 / 328 */
+	background: url(../img/blink@2x.png) 0 0 / 100% 200% no-repeat;
+	visibility: hidden;
+	animation: blink 11s steps(1, end) infinite;
+}
+
 /* It Is What It Is player, at the bottom of the sidebar (js/player.js).
    Sizes from the design: artist 15px/500 in dark red, set name 17px/400
    white, times 11px/500, a 2px timeline, and 20px icons (24px play) on a
@@ -938,11 +957,12 @@ aside .head img {
    audio. Animations win over inline styles, so switch the idle loop off. */
 .eq.live span { animation: none; }
 
-/* No motion: hold the original artwork, and keep tile colour changes
-   but drop the press scale. */
+/* No motion: hold the original artwork, eyes open, and keep tile colour
+   changes but drop the press scale. */
 @media (prefers-reduced-motion: reduce) {
 	.tile button:active { transform: none; }
 	.eq span { animation: none; }
+	.blink { animation: none; }
 	.eq span:nth-child(1) { clip-path: inset(31.1143% 0 0 0); }
 	.eq span:nth-child(2) { clip-path: inset(59.6858% 0 0 0); }
 	.eq span:nth-child(3) { clip-path: inset(2.5429% 0 0 0); }
@@ -1054,3 +1074,28 @@ aside .head img {
 	93.75% { clip-path: inset(88.2572% 0 0 0); }
 	100% { clip-path: inset(59.6858% 0 0 0); }
 }
+
+/* An 11s loop with three blinks at uneven times, one of them double, so
+   it doesn't feel like a metronome. A blink: half-closed (44ms), closed
+   (99ms), half-closed (44ms). */
+@keyframes blink {
+	0% { visibility: hidden; }
+	27% { visibility: visible; background-position: 0 0; }
+	27.4% { visibility: visible; background-position: 0 100%; }
+	28.3% { visibility: visible; background-position: 0 0; }
+	28.7% { visibility: hidden; }
+	63% { visibility: visible; background-position: 0 0; }
+	63.4% { visibility: visible; background-position: 0 100%; }
+	64.3% { visibility: visible; background-position: 0 0; }
+	64.7% { visibility: hidden; }
+	66.5% { visibility: visible; background-position: 0 0; }
+	66.9% { visibility: visible; background-position: 0 100%; }
+	67.8% { visibility: visible; background-position: 0 0; }
+	68.2% { visibility: hidden; }
+	91% { visibility: visible; background-position: 0 0; }
+	91.4% { visibility: visible; background-position: 0 100%; }
+	92.3% { visibility: visible; background-position: 0 0; }
+	92.7% { visibility: hidden; }
+	100% { visibility: hidden; }
+}
+

@@ -3,7 +3,7 @@ LGSB
 
 Le soundboard de Laurent Garnier: a one-page soundboard of clips from his
 podcast *It is what it is*. Tap a tile to play its clip; the equalizer above
-the head follows the sound.
+the head follows the sound, and now and then the head blinks.
 
 Live at https://vdclouis.github.io/LGSB/, published by GitHub Pages from the
 `gh-pages` branch.
@@ -28,6 +28,8 @@ itself:
 | `audio/` | The MP3 clips |
 | `img/og-image.jpg`, `img/og-video.mp4` | The link preview: a still, and a video of its bars dancing |
 | `tools/og-video/` | Makes them (not published) |
+| `img/blink@2x.png` | The blink's frames: the head's eyes half-closed, then closed |
+| `tools/blink/make.py` | Makes them from `img/tete@2x.png` (not published) |
 | `llms.txt` | A guide to the site for AI agents ([llmstxt.org](https://llmstxt.org)), built from the clip and season lists |
 
 `public_url` in `_config.yml` sets the address used in share links and
@@ -46,6 +48,18 @@ and ffmpeg:
 cd tools/og-video
 npm install
 node capture.mjs
+```
+
+## Remake the blink
+
+The blink's frames are made from the head's photo: the script brings the
+skin of each real upper lid down over the eye and the lower lid's skin up to
+meet it, fills the corners from the skin around them, adds the photo's grain
+and draws a lash line where the lids meet. After changing `img/tete@2x.png`, retrace the eyes in `EYES` at
+the top of the script, then run it with Python 3, Pillow and numpy:
+
+```bash
+python3 tools/blink/make.py
 ```
 
 ## Add a sound
