@@ -149,6 +149,7 @@
 		</div>
 		<script src="js/equalizer.js"></script>
 		<script src="js/favicon.js"></script>
+		<script src="js/title.js"></script>
 		<script>window.IIWII_SEASONS = {{ site.data.iiwii | jsonify }};</script>
 		<script src="js/player.js"></script>
 		<script>
@@ -165,20 +166,29 @@
 		    // A clip that can't play (missing file, blocked) just stays quiet.
 		    if (playing && playing.catch) {
 		      playing.catch(function () {
-		        if (sound.tile) sound.tile.classList.remove('playing');
+		        if (sound.stopped) sound.stopped();
 		      });
 		    }
 		  }
 
-		  // Keep a tile orange while its clip plays. Each clip is hooked up on
-		  // its first tap; a restart does not pause, so the tile stays lit.
+		  // Keep a tile orange, and the tab named after its clip (js/title.js),
+		  // while the clip plays. Each clip is hooked up on its first tap; a
+		  // restart does not pause, so the tile stays lit.
 		  function watchPlaying(sound, button) {
 		    if (sound.tile) return;
 		    sound.tile = button ? button.parentNode : null;
 		    if (!sound.tile) return;
-		    sound.addEventListener('play', function () { sound.tile.classList.add('playing'); });
-		    sound.addEventListener('pause', function () { sound.tile.classList.remove('playing'); });
-		    sound.addEventListener('ended', function () { sound.tile.classList.remove('playing'); });
+		    var label = button.textContent.trim();
+		    sound.stopped = function () {
+		      sound.tile.classList.remove('playing');
+		      if (window.tabTitle) window.tabTitle.clipStopped(label);
+		    };
+		    sound.addEventListener('play', function () {
+		      sound.tile.classList.add('playing');
+		      if (window.tabTitle) window.tabTitle.clipStarted(label);
+		    });
+		    sound.addEventListener('pause', sound.stopped);
+		    sound.addEventListener('ended', sound.stopped);
 		  }
 
 		  // iOS Safari only applies :active (the press scale) when the page
