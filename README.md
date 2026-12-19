@@ -28,6 +28,7 @@ itself:
 | `audio/` | The MP3 clips |
 | `img/og-image.jpg`, `img/og-video.mp4` | The link preview: a still, and a video of its bars dancing |
 | `tools/og-video/` | Makes them (not published) |
+| `llms.txt` | A guide to the site for AI agents ([llmstxt.org](https://llmstxt.org)), built from the clip and season lists |
 
 `public_url` in `_config.yml` sets the address used in share links and
 preview images.

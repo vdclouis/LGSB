@@ -1,0 +1,37 @@
+---
+# A guide to the site for AI agents and LLMs (https://llmstxt.org), built
+# from the same data as the page, so it lists the clips and seasons the
+# page has.
+layout: null
+---
+{%- assign public_url = site.public_url -%}
+{%- assign last_char = public_url | slice: -1, 1 -%}
+{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif -%}
+# Le Soundboard Laurent Garnier
+
+> A one-page soundboard of the French DJ Laurent Garnier's catchphrases, with his radio show It Is What It Is playing in the background. The page is in French.
+
+The page at {{ public_url }} has one tile per clip: clicking it plays the clip. Its sidebar holds a player that streams It Is What It Is from Laurent Garnier's SoundCloud, season by season, through SoundCloud's embedded player, and names the track playing. There is nothing else: no other pages, no account, no search and no API.
+
+## Clips
+
+The {{ site.data.sounds.size }} clips, in tile order. Each link is the MP3 itself; its name is what Laurent says.
+{% for sound in site.data.sounds %}
+- [{{ sound.label }}]({{ public_url }}audio/{{ sound.file }})
+{%- endfor %}
+
+## It Is What It Is
+
+The player's seasons, oldest first, each a SoundCloud playlist of the shows. Season 1 isn't on SoundCloud.
+{% for season in site.data.iiwii %}
+- [Season {{ season.season }}]({{ season.url }})
+{%- endfor %}
+
+## Data
+
+- [Show tracklists]({{ public_url }}data/iiwii-tracks.json): JSON object keyed by each show's SoundCloud path (add it to https://soundcloud.com/ for the show's page). Each value lists the show's tracks in order as `[start, artist, title]`, with `start` in seconds. The tracks come from the shows' descriptions; the start times are estimates and can be off by a minute or more.
+
+## Optional
+
+- [Source code](https://github.com/vdclouis/LGSB): the Jekyll site. Clips are listed in `_data/sounds.yml`, seasons in `_data/iiwii.yml`.
+- [Laurent Garnier on SoundCloud](https://soundcloud.com/laurent-garnier)
