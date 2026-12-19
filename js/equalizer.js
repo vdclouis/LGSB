@@ -12,7 +12,8 @@
 // at that moment sets how high they go: quiet intros and breakdowns stay
 // low, the peaks fill the columns.
 //
-// A clip wins over the show. With nothing playing, the CSS idle loop runs.
+// A clip wins over the show. With nothing playing, the bars settle back to
+// the original artwork's shape (css/main.css) and stay still.
 //
 // Others can follow the bars with equalizer.listen(fn): fn gets each
 // frame's segments per column (five numbers, 1-7), and null once nothing
@@ -21,7 +22,9 @@
 // the tab is hidden and someone listens the bars tick on a timer instead.
 //
 // People who prefer reduced motion keep the still artwork. Browsers without
-// Web Audio play clips unrouted, and the bars only follow the show.
+// Web Audio (and older iOS, see below) play clips unrouted: the page can't
+// hear them, so while one plays the bars play the show's groove at a
+// steady loudness, following the clip's own position.
 (function () {
   var reduceMotion = window.matchMedia &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,17 +59,21 @@
   var RANGE = [[0.45, 0.80], [0.25, 0.70], [0.08, 0.50], [0.04, 0.48], [0.03, 0.50]];
   // How many segments a column may drop per second once its level falls.
   var FALL = 14;
+  // Segments per column at rest: the original artwork, as in css/main.css.
+  var REST = [5, 3, 7, 5, 3];
   // How long the bars wait after the last sound before handing back to CSS.
   var IDLE_AFTER = 250;
   // The groove for the show, in beats per minute.
   var BPM = 124;
+  // How loud the groove plays for a clip the page can't hear (0-1).
+  var UNROUTED_LOUDNESS = 0.75;
   // Ticks per second while the tab is hidden. Browsers may slow timers in
   // a background tab (Chrome: to once a second), less so while it plays.
   var HIDDEN_FPS = 15;
 
   var ctx, analyser, data, frame, timer, running, last, quietSince;
   var listeners = [];
-  var shown = [0, 0, 0, 0, 0];
+  var shown = REST.slice();
   var show = { audible: false, position: 0, at: 0, duration: 0, loudness: null };
 
   function inset(n) {
@@ -75,13 +82,14 @@
     return 'inset(' + ((SEGMENTS - n) * 100 / SEGMENTS + 2.5429).toFixed(4) + '% 0 0 0)';
   }
 
-  // A clip routed through the analyser that is playing now.
-  function clipPlaying() {
+  // A clip playing now that connect() marked with key: 'eqSource' for one
+  // routed through the analyser, 'eqUnrouted' for one that isn't.
+  function playingClip(key) {
     var sounds = document.getElementsByTagName('audio');
     for (var i = 0; i < sounds.length; i++) {
-      if (sounds[i].eqSource && !sounds[i].paused && !sounds[i].ended) return true;
+      if (sounds[i][key] && !sounds[i].paused && !sounds[i].ended) return sounds[i];
     }
-    return false;
+    return null;
   }
 
   // Segments per column from the analyser.
@@ -115,12 +123,9 @@
     return samples[i] + (next - samples[i]) * f;
   }
 
-  // Segments per column for the show: the groove at this point of the show,
-  // scaled by how loud the show is there. The beat follows the show's
-  // position, so it stops on pause and moves with a seek.
-  function showTargets(now) {
-    var ms = show.position + (now - show.at);
-    if (show.duration) ms = Math.min(ms, show.duration);
+  // Segments per column for a house groove ms into the music, scaled by
+  // loudness (0-1).
+  function grooveTargets(ms, loud) {
     var beats = ms / (60000 / BPM);
     var step = Math.floor(beats * 4); // sixteenth notes
     var kick = Math.exp(-(beats % 1) * 5); // on every beat, then decays
@@ -134,10 +139,18 @@
       0.2 + 0.45 * hat + 0.35 * chance(step, 3),
       0.1 + 0.7 * hat + 0.2 * chance(step, 4)
     ];
-    var loud = loudnessAt(ms);
     return levels.map(function (level) {
       return 1 + Math.round(level * loud * (SEGMENTS - 1));
     });
+  }
+
+  // Segments per column for the show: the groove at this point of the show,
+  // scaled by how loud the show is there. The beat follows the show's
+  // position, so it stops on pause and moves with a seek.
+  function showTargets(now) {
+    var ms = show.position + (now - show.at);
+    if (show.duration) ms = Math.min(ms, show.duration);
+    return grooveTargets(ms, loudnessAt(ms));
   }
 
   // A listener that throws mustn't stop the bars: report it and go on.
@@ -169,7 +182,6 @@
   function stop() {
     cancel();
     running = false;
-    eq.classList.remove('live');
     for (var i = 0; i < bars.length; i++) bars[i].style.clipPath = '';
     tell(null);
   }
@@ -178,10 +190,12 @@
     var dt = last ? Math.min((now - last) / 1000, 0.1) : 0;
     last = now;
 
-    var clip = analyser && clipPlaying();
-    var source = clip ? 'clip' : show.audible ? 'show' : null;
+    var clip = analyser && playingClip('eqSource');
+    var unrouted = !clip && playingClip('eqUnrouted');
+    var source = clip ? 'clip' : unrouted ? 'unrouted' : show.audible ? 'show' : null;
     var targets = source === 'clip' ? clipTargets() :
-      source === 'show' ? showTargets(now) : [1, 1, 1, 1, 1];
+      source === 'unrouted' ? grooveTargets(unrouted.currentTime * 1000, UNROUTED_LOUDNESS) :
+      source === 'show' ? showTargets(now) : REST;
 
     var settled = true;
     var levels = [];
@@ -192,7 +206,7 @@
       var n = Math.max(1, Math.round(shown[i]));
       bars[i].style.clipPath = inset(n);
       levels.push(n);
-      if (n > 1) settled = false;
+      if (n !== REST[i]) settled = false;
     }
     tell(levels);
 
@@ -208,10 +222,9 @@
   function run() {
     if (running) return;
     running = true;
-    eq.classList.add('live');
     last = null;
     quietSince = null;
-    shown = [0, 0, 0, 0, 0];
+    shown = REST.slice();
     next();
   }
 
@@ -226,9 +239,14 @@
     listeners.push(fn);
   }
 
-  // A clip is about to play: route it through the analyser.
+  // A clip is about to play: route it through the analyser, or where that
+  // isn't possible, have the bars play the groove while it plays.
   function connect(sound) {
-    if (!AudioCtx) return;
+    if (!AudioCtx) {
+      sound.eqUnrouted = true;
+      run();
+      return;
+    }
     if (!ctx) {
       ctx = new AudioCtx();
       analyser = ctx.createAnalyser();

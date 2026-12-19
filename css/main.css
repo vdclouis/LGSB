@@ -931,9 +931,9 @@ aside .head img {
    segments, like an LED meter. The clip edge sits in the middle of the
    gap between segments, not on the next segment's edge, so rounding
    never shows a 1px sliver of a segment that should be hidden.
-   Rhythm: 120 BPM, one 4/4 bar per 2s loop, in sixteenth-note steps.
-   Every column jumps on each beat and falls back over the next three
-   sixteenths. Beats 1 and 3 hit the original artwork's shape. */
+   At rest the columns hold the original artwork's shape: 5, 3, 7, 5 and
+   3 segments. js/equalizer.js moves them only while a clip or the show
+   plays, then lets them settle back to this shape. */
 .eq {
 	position: relative;
 	padding-top: 45.7143%; /* 160 / 350 */
@@ -944,135 +944,19 @@ aside .head img {
 	bottom: 3.125%;   /* 5 / 160: gap between bars and the head */
 	height: 101.875%; /* 7 segment pitches: 163 / 160 */
 	background: repeating-linear-gradient(to top, var(--bar) 0, var(--bar) 9.2%, transparent 9.2%, transparent 14.2857%);
-	animation: 2s steps(1, end) infinite;
 }
 
-.eq span:nth-child(1) { --bar: #fff; left: 2.5714%; width: 16.8571%; animation-name: eq-1; }
-.eq span:nth-child(2) { --bar: #111; left: 21.7143%; width: 16.8571%; animation-name: eq-2; }
-.eq span:nth-child(3) { --bar: #111; left: 40.8571%; width: 16.8571%; animation-name: eq-3; }
-.eq span:nth-child(4) { --bar: #fff; left: 60.0000%; width: 17.1429%; animation-name: eq-4; }
-.eq span:nth-child(5) { --bar: #111; left: 79.4286%; width: 16.8571%; animation-name: eq-5; }
-
-/* While a clip plays, js/equalizer.js sets each column's clip-path from the
-   audio. Animations win over inline styles, so switch the idle loop off. */
-.eq.live span { animation: none; }
+.eq span:nth-child(1) { --bar: #fff; left: 2.5714%; width: 16.8571%; clip-path: inset(31.1143% 0 0 0); }
+.eq span:nth-child(2) { --bar: #111; left: 21.7143%; width: 16.8571%; clip-path: inset(59.6858% 0 0 0); }
+.eq span:nth-child(3) { --bar: #111; left: 40.8571%; width: 16.8571%; clip-path: inset(2.5429% 0 0 0); }
+.eq span:nth-child(4) { --bar: #fff; left: 60.0000%; width: 17.1429%; clip-path: inset(31.1143% 0 0 0); }
+.eq span:nth-child(5) { --bar: #111; left: 79.4286%; width: 16.8571%; clip-path: inset(59.6858% 0 0 0); }
 
 /* No motion: hold the original artwork, eyes open, and keep tile colour
    changes but drop the press scale. */
 @media (prefers-reduced-motion: reduce) {
 	.tile button:active { transform: none; }
-	.eq span { animation: none; }
 	.blink { animation: none; }
-	.eq span:nth-child(1) { clip-path: inset(31.1143% 0 0 0); }
-	.eq span:nth-child(2) { clip-path: inset(59.6858% 0 0 0); }
-	.eq span:nth-child(3) { clip-path: inset(2.5429% 0 0 0); }
-	.eq span:nth-child(4) { clip-path: inset(31.1143% 0 0 0); }
-	.eq span:nth-child(5) { clip-path: inset(59.6858% 0 0 0); }
-}
-
-/* 5 4 3 2 4 3 2 1 5 4 3 2 4 3 2 1 */
-@keyframes eq-1 {
-	0% { clip-path: inset(31.1143% 0 0 0); }
-	6.25% { clip-path: inset(45.4000% 0 0 0); }
-	12.5% { clip-path: inset(59.6858% 0 0 0); }
-	18.75% { clip-path: inset(73.9715% 0 0 0); }
-	25% { clip-path: inset(45.4000% 0 0 0); }
-	31.25% { clip-path: inset(59.6858% 0 0 0); }
-	37.5% { clip-path: inset(73.9715% 0 0 0); }
-	43.75% { clip-path: inset(88.2572% 0 0 0); }
-	50% { clip-path: inset(31.1143% 0 0 0); }
-	56.25% { clip-path: inset(45.4000% 0 0 0); }
-	62.5% { clip-path: inset(59.6858% 0 0 0); }
-	68.75% { clip-path: inset(73.9715% 0 0 0); }
-	75% { clip-path: inset(45.4000% 0 0 0); }
-	81.25% { clip-path: inset(59.6858% 0 0 0); }
-	87.5% { clip-path: inset(73.9715% 0 0 0); }
-	93.75% { clip-path: inset(88.2572% 0 0 0); }
-	100% { clip-path: inset(31.1143% 0 0 0); }
-}
-
-/* 3 2 1 1 3 2 1 1 3 2 1 1 3 2 1 1 */
-@keyframes eq-2 {
-	0% { clip-path: inset(59.6858% 0 0 0); }
-	6.25% { clip-path: inset(73.9715% 0 0 0); }
-	12.5% { clip-path: inset(88.2572% 0 0 0); }
-	18.75% { clip-path: inset(88.2572% 0 0 0); }
-	25% { clip-path: inset(59.6858% 0 0 0); }
-	31.25% { clip-path: inset(73.9715% 0 0 0); }
-	37.5% { clip-path: inset(88.2572% 0 0 0); }
-	43.75% { clip-path: inset(88.2572% 0 0 0); }
-	50% { clip-path: inset(59.6858% 0 0 0); }
-	56.25% { clip-path: inset(73.9715% 0 0 0); }
-	62.5% { clip-path: inset(88.2572% 0 0 0); }
-	68.75% { clip-path: inset(88.2572% 0 0 0); }
-	75% { clip-path: inset(59.6858% 0 0 0); }
-	81.25% { clip-path: inset(73.9715% 0 0 0); }
-	87.5% { clip-path: inset(88.2572% 0 0 0); }
-	93.75% { clip-path: inset(88.2572% 0 0 0); }
-	100% { clip-path: inset(59.6858% 0 0 0); }
-}
-
-/* 7 6 5 4 6 5 4 3 7 6 5 4 6 5 4 3 */
-@keyframes eq-3 {
-	0% { clip-path: inset(2.5429% 0 0 0); }
-	6.25% { clip-path: inset(16.8286% 0 0 0); }
-	12.5% { clip-path: inset(31.1143% 0 0 0); }
-	18.75% { clip-path: inset(45.4000% 0 0 0); }
-	25% { clip-path: inset(16.8286% 0 0 0); }
-	31.25% { clip-path: inset(31.1143% 0 0 0); }
-	37.5% { clip-path: inset(45.4000% 0 0 0); }
-	43.75% { clip-path: inset(59.6858% 0 0 0); }
-	50% { clip-path: inset(2.5429% 0 0 0); }
-	56.25% { clip-path: inset(16.8286% 0 0 0); }
-	62.5% { clip-path: inset(31.1143% 0 0 0); }
-	68.75% { clip-path: inset(45.4000% 0 0 0); }
-	75% { clip-path: inset(16.8286% 0 0 0); }
-	81.25% { clip-path: inset(31.1143% 0 0 0); }
-	87.5% { clip-path: inset(45.4000% 0 0 0); }
-	93.75% { clip-path: inset(59.6858% 0 0 0); }
-	100% { clip-path: inset(2.5429% 0 0 0); }
-}
-
-/* 5 4 3 2 4 3 2 1 5 4 3 2 4 3 2 1 */
-@keyframes eq-4 {
-	0% { clip-path: inset(31.1143% 0 0 0); }
-	6.25% { clip-path: inset(45.4000% 0 0 0); }
-	12.5% { clip-path: inset(59.6858% 0 0 0); }
-	18.75% { clip-path: inset(73.9715% 0 0 0); }
-	25% { clip-path: inset(45.4000% 0 0 0); }
-	31.25% { clip-path: inset(59.6858% 0 0 0); }
-	37.5% { clip-path: inset(73.9715% 0 0 0); }
-	43.75% { clip-path: inset(88.2572% 0 0 0); }
-	50% { clip-path: inset(31.1143% 0 0 0); }
-	56.25% { clip-path: inset(45.4000% 0 0 0); }
-	62.5% { clip-path: inset(59.6858% 0 0 0); }
-	68.75% { clip-path: inset(73.9715% 0 0 0); }
-	75% { clip-path: inset(45.4000% 0 0 0); }
-	81.25% { clip-path: inset(59.6858% 0 0 0); }
-	87.5% { clip-path: inset(73.9715% 0 0 0); }
-	93.75% { clip-path: inset(88.2572% 0 0 0); }
-	100% { clip-path: inset(31.1143% 0 0 0); }
-}
-
-/* 3 2 1 1 3 2 1 1 3 2 1 1 2 1 1 1 */
-@keyframes eq-5 {
-	0% { clip-path: inset(59.6858% 0 0 0); }
-	6.25% { clip-path: inset(73.9715% 0 0 0); }
-	12.5% { clip-path: inset(88.2572% 0 0 0); }
-	18.75% { clip-path: inset(88.2572% 0 0 0); }
-	25% { clip-path: inset(59.6858% 0 0 0); }
-	31.25% { clip-path: inset(73.9715% 0 0 0); }
-	37.5% { clip-path: inset(88.2572% 0 0 0); }
-	43.75% { clip-path: inset(88.2572% 0 0 0); }
-	50% { clip-path: inset(59.6858% 0 0 0); }
-	56.25% { clip-path: inset(73.9715% 0 0 0); }
-	62.5% { clip-path: inset(88.2572% 0 0 0); }
-	68.75% { clip-path: inset(88.2572% 0 0 0); }
-	75% { clip-path: inset(73.9715% 0 0 0); }
-	81.25% { clip-path: inset(88.2572% 0 0 0); }
-	87.5% { clip-path: inset(88.2572% 0 0 0); }
-	93.75% { clip-path: inset(88.2572% 0 0 0); }
-	100% { clip-path: inset(59.6858% 0 0 0); }
 }
 
 /* An 11s loop with three blinks at uneven times, one of them double, so
