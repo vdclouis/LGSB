@@ -56,6 +56,7 @@
   var widget;
   var ready = false;
   var playing = false;
+  var starting = false;  // asked to play, no sound yet (see the PLAY event)
   var userPaused = false;
   var failures = 0;      // shows in a row that wouldn't play
   var season = 0;        // index into seasons
@@ -520,13 +521,24 @@
       onReady();
       autoplay();
     });
+    // The embed says PLAY as soon as it's asked to play, before the browser
+    // has let it: when autoplay is blocked, a PAUSE follows a moment later
+    // and no sound ever comes. So it only counts as playing once the show
+    // moves, at its first progress, or the pause icon flashes on arrival.
     widget.bind(SC.Widget.Events.PLAY, function () {
-      setPlaying(true);
+      starting = true;
       refreshSound();
       applyVolume();
     });
-    widget.bind(SC.Widget.Events.PAUSE, function () { setPlaying(false); });
+    widget.bind(SC.Widget.Events.PAUSE, function () {
+      starting = false;
+      setPlaying(false);
+    });
     widget.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
+      if (starting) {
+        starting = false;
+        setPlaying(true);
+      }
       if (e.currentPosition > 0) failures = 0;
       positionMs = e.currentPosition;
       render();
@@ -543,6 +555,7 @@
     // After a run of them (the sets blocked where the visitor is, say),
     // give up rather than cycle through every season for ever.
     widget.bind(SC.Widget.Events.ERROR, function () {
+      starting = false;
       if (userPaused || ++failures > MAX_FAILURES) return;
       setTimeout(next, 500);
     });
