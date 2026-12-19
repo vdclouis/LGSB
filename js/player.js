@@ -214,6 +214,17 @@
     skipped = null;
     setTitle(-1, true, dir);
     cycle();
+    updateTab();
+  }
+
+  // Name the tab after what plays (js/title.js): the track under the
+  // playhead, or the show before its first track; nothing while paused.
+  // It follows the track only, not the show's name breaks in the player.
+  function updateTab() {
+    if (!window.tabTitle) return;
+    var t = tracks && trackIndex >= 0 ? tracks[trackIndex] : null;
+    var text = t ? (t[2] ? t[1] + ' – ' + t[2] : t[1]) : show.text;
+    window.tabTitle.show(playing ? text : null);
   }
 
   // A track's artist or title.
@@ -290,6 +301,7 @@
       trackIndex = i;
       nameBreak = false; // a new track gets its full time
       cycle();
+      updateTab();
     }
     updateTitle(!seeking);
   }
@@ -301,6 +313,7 @@
     tracks = null;
     trackIndex = -1;
     clearTimeout(revealTimer);
+    updateTab();
     if (!tracklists) {
       tracklists = fetch('data/iiwii-tracks.json').then(function (response) {
         return response.json();
@@ -322,6 +335,7 @@
     clearTimeout(iconTimer);
     showPause(value);
     ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
+    updateTab();
     tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
   }
 
