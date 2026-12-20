@@ -66,6 +66,7 @@
   var seeking = false;
   var shuffle = false;
   var history = [];      // shows played, for previous in shuffle mode
+  var shuffleSeason = null; // the season shuffle goes to next, picked ahead
   var afterLoad = null;  // what to do once a newly loaded season is ready
   var volume = 100;
   var muted = false;
@@ -380,7 +381,10 @@
     // show: at the end of a show in shuffle mode it moves on to the next
     // one in the playlist by itself. The jump's own play reads the show.
     if (landing) return;
-    widget.getCurrentSoundIndex(function (i) { index = i || 0; });
+    widget.getCurrentSoundIndex(function (i) {
+      index = i || 0;
+      prepare();
+    });
     widget.getCurrentSound(function (sound) {
       if (!sound || !sound.title) {
         if (tries < 20) refreshTimer = setTimeout(function () { refreshSound(tries + 1); }, 500);
@@ -477,6 +481,7 @@
       jump(function () { widget.skip(target); });
     };
     if (s === season && ready && counts[s]) pick();
+    else if (takeSpare(s)) pick();
     else loadSeason(s, pick);
   }
 
@@ -490,7 +495,8 @@
     userPaused = false;
     remember();
     if (shuffle) {
-      var s = Math.floor(Math.random() * seasons.length);
+      var s = shuffleSeason !== null ? shuffleSeason : Math.floor(Math.random() * seasons.length);
+      shuffleSeason = null;
       go(s, 'random');
     } else if (index < (counts[season] || 1) - 1) {
       index += 1;
@@ -528,8 +534,111 @@
     });
   }
 
+  // Changing season. Loading another season into the embed replaces the
+  // page inside it, and takes it most of a second. Safari lets a page
+  // that hasn't played yet start sound only within a second of a click
+  // (passed on to it with the messages sent during the click), so the new
+  // season didn't play: it said PLAY, then PAUSE, and sat at 0:00. So a
+  // second, spare embed has the season the next skip will likely go to
+  // loaded ahead of time (prepare), and the skip switches to it (takeSpare)
+  // and has it play within the click. Other browsers play either way;
+  // there it saves waiting for the load.
+  //
+  // widget stands for the embed in use: it passes calls on to that one,
+  // and passes on that one's events only.
+  var embeds = { live: null, spare: null };
+  var handlers = []; // [event, handler] that start binds, for every embed
+
+  function connect(frame) {
+    embeds.live = track(frame);
+    var stand = {
+      bind: function (event, handler) {
+        handlers.push([event, handler]);
+        listen(embeds.live, event, handler);
+      }
+    };
+    ['play', 'pause', 'seekTo', 'skip', 'next', 'prev', 'load', 'setVolume',
+      'getCurrentSound', 'getCurrentSoundIndex', 'getSounds'].forEach(function (name) {
+      stand[name] = function () {
+        var sc = embeds.live.sc;
+        return sc[name].apply(sc, arguments);
+      };
+    });
+    return stand;
+  }
+
+  function listen(embed, event, handler) {
+    embed.sc.bind(event, function (e) {
+      if (embed === embeds.live) handler(e);
+    });
+  }
+
+  // An embed, with season s loaded (or loading) for when it's the spare.
+  function track(frame, s) {
+    var embed = { frame: frame, sc: SC.Widget(frame), season: s, ready: false };
+    embed.sc.bind(SC.Widget.Events.READY, function () {
+      if (embed !== embeds.spare) return;
+      embed.sc.getSounds(function (sounds) {
+        counts[s] = sounds ? sounds.length : 1;
+        embed.ready = true;
+      });
+    });
+    return embed;
+  }
+
+  // Keep the spare on the season the next skip will likely go to: in
+  // shuffle mode, the one shuffle goes to next (picked now); otherwise the
+  // previous season from a season's first show, else the next. Only once
+  // the show plays: a visit that never plays loads a single season.
+  function prepare() {
+    if (!playing || !ready) return;
+    if (shuffle && shuffleSeason === null) shuffleSeason = Math.floor(Math.random() * seasons.length);
+    var s = shuffle ? shuffleSeason : index === 0 ? season - 1 : season + 1;
+    s = (s + seasons.length) % seasons.length;
+    if (s === season || (embeds.spare && embeds.spare.season === s)) return;
+    if (embeds.spare) embeds.spare.frame.remove();
+    embeds.spare = track(embedFrame(seasons[s].url), s);
+    handlers.forEach(function (h) { listen(embeds.spare, h[0], h[1]); });
+  }
+
+  // Switch to the spare if it has season s ready. The embed left behind
+  // becomes the spare, its season still loaded, for a skip back.
+  function takeSpare(s) {
+    var spare = embeds.spare;
+    if (!spare || !spare.ready || spare.season !== s) return false;
+    var left = embeds.live;
+    left.sc.pause();
+    left.season = season;
+    left.ready = true;
+    embeds.live = spare;
+    embeds.spare = left;
+    season = s;
+    ready = true;
+    applyVolume();
+    // An embed that hasn't played yet starts a play a moment after it's
+    // asked, too late for the click, unless its show is all set: so the
+    // play that follows the skip comes too soon. Safari passes the click
+    // on to timers set during it, for a second: so ask again from a few
+    // of those, as the skip settles, until the show moves. (Each ask
+    // pauses and restarts the embed for an instant, so not once it plays.)
+    [300, 600, 900].forEach(function (ms) {
+      setTimeout(function () {
+        if (embeds.live === spare && !userPaused && !positionMs) spare.sc.play();
+      }, ms);
+    });
+    return true;
+  }
+
+  // A copy of the embed (made below), playing another playlist.
+  function embedFrame(url) {
+    var frame = iframe.cloneNode();
+    frame.src = iframe.src.replace(/url=[^&]*/, 'url=' + encodeURIComponent(url));
+    root.appendChild(frame);
+    return frame;
+  }
+
   function start() {
-    widget = SC.Widget(iframe);
+    widget = connect(iframe);
     widget.bind(SC.Widget.Events.READY, function () {
       onReady();
       autoplay();
@@ -650,6 +759,7 @@
     if (shuffle) history = []; // previous retraces only the shuffled shows
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
     reshuffle();
+    prepare();
   });
   var toggledTimer = null;
   ui.mute.addEventListener('click', function () {
