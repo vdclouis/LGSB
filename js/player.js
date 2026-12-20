@@ -808,8 +808,9 @@
           document.addEventListener(type, retry, true);
         });
       });
-    } else if (silence) {
-      silence.pause();
+    } else {
+      if (silence) silence.pause();
+      keysHeld = document.hasFocus();
     }
     navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
   }
@@ -820,8 +821,15 @@
   // nothing left playing or paused: the play key went nowhere. So when a
   // clip ends with the show paused, play the silence for an instant to
   // bring the page back, paused, and the play key starts the show again.
+  // But only if the visitor hasn't left the page since pausing the show:
+  // they may have started something else meanwhile, in another app, and
+  // the keys belong to that now. The page can't see what the system plays,
+  // only that its window lost focus, so after that the clip leaves the
+  // keys alone, as before.
+  var keysHeld = false;   // paused here, and the window kept its focus
+  window.addEventListener('blur', function () { keysHeld = false; });
   function keysBack(e) {
-    if (!keys || !silence || playing || clipPlaying()) return;
+    if (!keys || !silence || playing || !keysHeld || clipPlaying()) return;
     if (!e.target.matches || !e.target.matches('.data audio')) return;
     silence.play().then(function () {
       if (!playing) silence.pause();
