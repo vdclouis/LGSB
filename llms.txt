@@ -11,7 +11,7 @@ layout: null
 
 > A one-page soundboard of the French DJ Laurent Garnier's catchphrases, with his radio show It Is What It Is playing in the background. The page is in French.
 
-The page at {{ public_url }} has one tile per clip: clicking it plays the clip. Its sidebar holds a player that streams It Is What It Is from Laurent Garnier's SoundCloud, season by season, through SoundCloud's embedded player, and names the track playing. There is nothing else: no other pages, no account, no search and no API.
+The page at {{ public_url }} has one tile per clip: clicking it plays the clip. Its sidebar holds a player that streams It Is What It Is season by season, and names the track playing: Season 1 from listeners' recordings on archive.org, the others from Laurent Garnier's SoundCloud through SoundCloud's embedded player. There is nothing else: no other pages, no account, no search and no API.
 
 ## Clips
 
@@ -22,9 +22,13 @@ The {{ site.data.sounds.size }} clips, in tile order. Each link is the MP3 itsel
 
 ## It Is What It Is
 
-The player's seasons, oldest first, each a SoundCloud playlist of the shows. Season 1 isn't on SoundCloud.
+The player's seasons, oldest first. Season 1 isn't on SoundCloud: of its 26 shows (Le Mouv', January to June 2010), the player has the {{ site.data.iiwii[0].shows.size }} that listeners recorded and put on archive.org. The other seasons are SoundCloud playlists of the shows.
 {% for season in site.data.iiwii %}
+{%- if season.shows %}
+- Season {{ season.season }}:{% for show in season.shows %} [Show {{ forloop.index }}]({{ show.page }}){% unless forloop.last %},{% endunless %}{% endfor %}
+{%- else %}
 - [Season {{ season.season }}]({{ season.url }})
+{%- endif %}
 {%- endfor %}
 
 ## Data

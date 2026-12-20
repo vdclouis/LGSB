@@ -22,8 +22,8 @@ itself:
 | `js/equalizer.js` | Drives the equalizer from the playing clip (Web Audio) or show |
 | `js/favicon.js` | Makes the tab's icon dance with the equalizer while something plays |
 | `js/title.js` | Names the tab after the playing clip, or the show's track |
-| `js/player.js` | The *It Is What It Is* player in the sidebar (SoundCloud embed) |
-| `_data/iiwii.yml` | The player's seasons: one SoundCloud playlist each, in order |
+| `js/player.js` | The *It Is What It Is* player in the sidebar (SoundCloud embed; an `<audio>` element for Season 1) |
+| `_data/iiwii.yml` | The player's seasons, in order: one SoundCloud playlist each, and Season 1's shows one by one (MP3s on archive.org) |
 | `data/iiwii-tracks.json` | Each show's tracks, with estimated start times |
 | `tools/iiwii-tracks/` | The scripts that make that file (not published) |
 | `audio/` | The MP3 clips |
