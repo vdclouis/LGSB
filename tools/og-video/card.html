@@ -28,6 +28,8 @@
 		header { margin: 0; text-align: left; }
 		.title-top { font-size: 50px; line-height: 70px; }
 		.title-name { font-size: 104px; line-height: 92px; }
+		/* The site's 1px optical nudge on its 44px title, scaled to 104px. */
+		.title-name-last { left: -2.4px; }
 
 		/* The bars' loop, for the video only: on the site they rest still and
 		   move only with sound (js/equalizer.js), which the video can't play.
@@ -157,7 +159,7 @@
 		<header>
 			<h1>
 				<span class="title-top">Le soundboard</span>
-				<span class="title-name">Laurent <br> Garnier</span>
+				<span class="title-name">Laurent <br> <span class="title-name-last">Garnier</span></span>
 			</h1>
 		</header>
 	</div>
