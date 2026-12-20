@@ -814,6 +814,21 @@
     navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
   }
 
+  // A soundboard clip that starts while the show is paused takes the
+  // page's place with Chrome, which then forgets the paused show. A clip
+  // is too short to take the keys itself, and once it ends the page has
+  // nothing left playing or paused: the play key went nowhere. So when a
+  // clip ends with the show paused, play the silence for an instant to
+  // bring the page back, paused, and the play key starts the show again.
+  function keysBack(e) {
+    if (!keys || !silence || playing || clipPlaying()) return;
+    if (!e.target.matches || !e.target.matches('.data audio')) return;
+    silence.play().then(function () {
+      if (!playing) silence.pause();
+    }).catch(function () {});
+  }
+  document.addEventListener('ended', keysBack, true);
+
   // What the system shows: the track and its artist, or the show and
   // Laurent Garnier, as the player does.
   function keysMetadata(t) {
@@ -852,6 +867,15 @@
     });
     navigator.mediaSession.setActionHandler('nexttrack', function () {
       skip(ui.next, 'next', next);
+    });
+    // Dragging the system's position bar seeks as the page's own bar does.
+    // The embed answered this before; now the page owns Now Playing.
+    navigator.mediaSession.setActionHandler('seekto', function (details) {
+      if (!widget || !durationMs || details.seekTime == null) return;
+      positionMs = Math.max(0, Math.min(details.seekTime * 1000, durationMs));
+      widget.seekTo(positionMs);
+      render();
+      tellEqualizer({ position: positionMs });
     });
   }
 
