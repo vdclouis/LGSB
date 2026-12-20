@@ -383,6 +383,38 @@ aside .head img {
 	to { opacity: 0; }
 }
 
+/* A name too long for its line slides by while the show plays
+   (js/player.js): a strip of the name and a copy, 48px apart, moves
+   inside a box whose edges fade over 16px. The left fade
+   (--player-fade) is there only while it moves, so a name at rest
+   starts crisp. */
+@property --player-fade {
+	syntax: '<length>';
+	inherits: false;
+	initial-value: 0px;
+}
+
+.player-slot > .sliding {
+	text-overflow: clip;
+}
+
+.player-marquee {
+	display: block;
+	overflow: hidden;
+	-webkit-mask-image: linear-gradient(to right, transparent, #000 var(--player-fade), #000 calc(100% - 16px), transparent);
+	mask-image: linear-gradient(to right, transparent, #000 var(--player-fade), #000 calc(100% - 16px), transparent);
+}
+
+.player-marquee > span {
+	display: inline-flex;
+	will-change: transform;
+}
+
+.player-marquee > span > span {
+	flex: none;
+	padding-right: 48px;
+}
+
 /* The track playing, estimated from the show's tracklist. */
 .player-track {
 	padding: 0 2px;
