@@ -56,6 +56,7 @@
   var widget;
   var ready = false;
   var playing = false;
+  var arriving = false;  // the autoplay on arrival, until it's heard (see autoplay)
   var userPaused = false;
   var failures = 0;      // shows in a row that wouldn't play
   var season = 0;        // index into seasons
@@ -440,6 +441,7 @@
           return;
         }
         landing = false;
+        arriving = false;
         widget.seekTo(0);
         widget.play();
         refreshSound();
@@ -535,12 +537,19 @@
       autoplay();
     });
     widget.bind(SC.Widget.Events.PLAY, function () {
-      setPlaying(true);
+      if (!arriving) setPlaying(true);
       refreshSound();
       applyVolume();
     });
-    widget.bind(SC.Widget.Events.PAUSE, function () { setPlaying(false); });
+    widget.bind(SC.Widget.Events.PAUSE, function () {
+      arriving = false;
+      setPlaying(false);
+    });
     widget.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
+      if (arriving) {
+        arriving = false;
+        setPlaying(true);
+      }
       if (e.currentPosition > 0) failures = 0;
       positionMs = e.currentPosition;
       render();
@@ -557,6 +566,7 @@
     // After a run of them (the sets blocked where the visitor is, say),
     // give up rather than cycle through every season for ever.
     widget.bind(SC.Widget.Events.ERROR, function () {
+      arriving = false;
       if (userPaused || ++failures > MAX_FAILURES) return;
       setTimeout(next, 500);
     });
@@ -564,10 +574,16 @@
 
   // Try to start on arrival; if the browser blocks sound, start on the
   // visitor's first click, tap, Enter or Space, unless they paused.
+  // The embed says PLAY as soon as it's asked, before the browser has let
+  // it: with sound blocked, a PAUSE follows a moment later and nothing
+  // plays. So this first play only counts once the show moves, at its
+  // first progress; otherwise the pause icon flashes on arrival. Any play
+  // the visitor asks for counts at once, as before.
   var triedAutoplay = false;
   function autoplay() {
     if (triedAutoplay) return;
     triedAutoplay = true;
+    arriving = true;
     widget.play();
     setTimeout(function () {
       if (playing || userPaused) return;
@@ -576,7 +592,10 @@
         // Moving around with Tab or the arrows isn't asking for sound.
         if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
         events.forEach(function (type) { document.removeEventListener(type, begin, true); });
-        if (!playing && !userPaused) widget.play();
+        if (!playing && !userPaused) {
+          arriving = false;
+          widget.play();
+        }
       };
       events.forEach(function (type) { document.addEventListener(type, begin, true); });
     }, 1500);
@@ -596,6 +615,7 @@
     clearTimeout(iconTimer);
     iconTimer = setTimeout(function () { showPause(playing); }, 4000);
     userPaused = playing;
+    arriving = false;
     if (playing) widget.pause();
     else widget.play();
   });
