@@ -7,13 +7,15 @@
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   const frame = document.createElement('iframe');
   frame.allow = 'autoplay';
-  frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(IIWII_SEASONS[0].url) + '&auto_play=false';
+  // Season 1's shows are MP3s on archive.org, not on SoundCloud: skip it.
+  const playlists = IIWII_SEASONS.filter(s => s.url);
+  frame.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(playlists[0].url) + '&auto_play=false';
   document.body.appendChild(frame);
   const w = SC.Widget(frame);
   await new Promise(r => w.bind(SC.Widget.Events.READY, r));
   const get = f => new Promise(r => w[f](r));
   const shows = [];
-  for (const s of IIWII_SEASONS) {
+  for (const s of playlists) {
     await new Promise(r => w.load(s.url, { auto_play: false, callback: r }));
     await sleep(500);
     const n = (await get('getSounds')).length;

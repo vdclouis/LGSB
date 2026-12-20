@@ -22,8 +22,8 @@ itself:
 | `js/equalizer.js` | Drives the equalizer from the playing clip (Web Audio) or show |
 | `js/favicon.js` | Makes the tab's icon dance with the equalizer while something plays |
 | `js/title.js` | Names the tab after the playing clip, or the show's track |
-| `js/player.js` | The *It Is What It Is* player in the sidebar (SoundCloud embed) |
-| `_data/iiwii.yml` | The player's seasons: one SoundCloud playlist each, in order |
+| `js/player.js` | The *It Is What It Is* player in the sidebar (SoundCloud embed; an `<audio>` element for Season 1) |
+| `_data/iiwii.yml` | The player's seasons, in order: one SoundCloud playlist each, and Season 1's shows one by one (MP3s on archive.org) |
 | `data/iiwii-tracks.json` | Each show's tracks, with estimated start times |
 | `tools/iiwii-tracks/` | The scripts that make that file (not published) |
 | `audio/` | The MP3 clips |
@@ -94,10 +94,15 @@ To rebuild it after new shows go up, with Node 18 or later:
 1. Run the site locally, paste `tools/iiwii-tracks/collect.js` into the
    browser console, and move the `shows.json` it downloads to
    `tools/iiwii-tracks/work/`.
-2. `node tools/iiwii-tracks/waveforms.mjs`
-3. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
+2. `node tools/iiwii-tracks/archive.mjs`, which adds Season 1. Its shows
+   aren't on SoundCloud, so their tracklists come from
+   `tools/iiwii-tracks/season-1.json` (from MixesDB) and their waveforms
+   from decoding the MP3s with ffmpeg (a few minutes the first time). It
+   also writes those waveforms to `data/iiwii-waves/`, for the equalizer.
+3. `node tools/iiwii-tracks/waveforms.mjs`
+4. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
    it keeps what it found in `work/`, so a rerun only looks up new ones)
-4. `node tools/iiwii-tracks/build.mjs`, which writes `data/iiwii-tracks.json`
+5. `node tools/iiwii-tracks/build.mjs`, which writes `data/iiwii-tracks.json`
 
 ## Run it locally
 
