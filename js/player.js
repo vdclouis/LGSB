@@ -422,11 +422,22 @@
   // a show up wherever it last stopped. It preloads only a season's first
   // few shows and ignores play for a later one until that show's details
   // have arrived, so wait for them (a few hundred ms) before playing.
+  //
+  // The seek to the start isn't enough on its own: going back to a show
+  // played before, the embed resumes it at once, and a seek sent while it
+  // gets going is often lost, so the show went on from where it had been
+  // left. So the show we leave is rewound first: coming back to it, or
+  // the embed moving on to it by itself, starts it from the top.
+  function leaveShow() {
+    if (widget) widget.seekTo(0);
+  }
+
   var jumpId = 0;
   var landing = false; // a skip is on its way (refreshSound waits)
   function jump(move) {
     var id = ++jumpId;
     landing = true;
+    leaveShow();
     move();
     positionMs = 0;
     render();
@@ -453,6 +464,7 @@
     afterLoad = then || null;
     positionMs = 0;
     render();
+    leaveShow();
     widget.load(seasons[season].url, {
       auto_play: false,
       visual: false,
