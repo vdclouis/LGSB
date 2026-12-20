@@ -74,6 +74,7 @@
   var history = [];      // shows played, for previous in shuffle mode
   var shuffleSeason = null; // the season shuffle goes to next, picked ahead
   var afterLoad = null;  // what to do once a newly loaded season is ready
+  var pendingMove = null; // next or previous, pressed while it loaded
   var volume = 100;
   var muted = false;
   var volIcon = ui.mute.querySelector('.player-vol');
@@ -507,8 +508,10 @@
       return;
     }
     season = s;
+    index = 0;
     ready = false; // until onReady has counted its shows
     afterLoad = then || null;
+    pendingMove = null;
     positionMs = 0;
     render();
     applyVolume();
@@ -569,8 +572,14 @@
     if (history.length > 50) history.shift();
   }
 
+  // A season can take a while to load (seconds on a slow connection).
+  // A skip pressed meanwhile isn't lost: it's done once the season is
+  // ready, in place of the show the load was for (see onReady).
   function next() {
-    if (!ready) return;
+    if (!ready) {
+      if (afterLoad) pendingMove = next;
+      return;
+    }
     userPaused = false;
     remember();
     if (shuffle) {
@@ -586,7 +595,10 @@
   }
 
   function previous() {
-    if (!ready) return;
+    if (!ready) {
+      if (afterLoad) pendingMove = previous;
+      return;
+    }
     userPaused = false;
     if (positionMs > RESTART_AFTER) {
       jump(function () {});
@@ -605,9 +617,11 @@
     ready = true;
     widget.getSounds(function (sounds) {
       counts[season] = sounds ? sounds.length : 1;
-      var then = afterLoad;
+      var then = afterLoad, move = pendingMove;
       afterLoad = null;
-      if (then) then();
+      pendingMove = null;
+      if (move) move();
+      else if (then) then();
       refreshSound();
       applyVolume();
     });
@@ -726,10 +740,11 @@
   }
 
   // Done with an embed: a SoundCloud one goes (see takeSpare); the MP3
-  // player stays, paused, for the next visit to Season 1.
+  // player stays for the next visit to Season 1, but stops downloading its
+  // show, which otherwise goes on and slows the next season's load.
   function retire(embed) {
     if (embed.frame) embed.frame.remove();
-    else embed.sc.pause();
+    else embed.sc.stop();
   }
 
   // Season 1's shows, MP3s on archive.org, played by an <audio> element
@@ -803,11 +818,15 @@
     return {
       // Put a season's shows in, at its first.
       use: function (list) {
+        this.stop();
+        shows = list;
+        at = 0;
+      },
+      // Pause and drop the MP3, so it stops downloading.
+      stop: function () {
         audio.pause();
         audio.removeAttribute('src');
         audio.load();
-        shows = list;
-        at = 0;
       },
       ready: function () { later(function () { emit(E.READY); }); },
       bind: function (event, fn) { (bound[event] = bound[event] || []).push(fn); },
