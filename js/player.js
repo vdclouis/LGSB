@@ -1160,11 +1160,11 @@
       var begin = function (e) {
         // Moving around with Tab or the arrows isn't asking for sound.
         if (e.type === 'keydown' && e.key !== 'Enter' && e.key !== ' ') return;
+        events.forEach(function (type) { document.removeEventListener(type, begin, true); });
         // The play button starts the show itself, on its click. Started
         // here, on the press, the show says PLAY before the button is
         // released (an MP3 does in a few ms), and the click then pauses it.
         if (ui.play.contains(e.target)) return;
-        events.forEach(function (type) { document.removeEventListener(type, begin, true); });
         if (!playing && !userPaused) {
           arriving = false;
           widget.play();
