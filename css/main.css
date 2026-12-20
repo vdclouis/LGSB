@@ -74,6 +74,13 @@ header {
 	color: var(--dark-80);
 }
 
+/* The G's round side sits further in than the L's stem above it: nudge it
+   out so the two lines look flush. */
+.title-name-last {
+	position: relative;
+	left: -1px;
+}
+
 .tile {
 	position: relative;
 	flex: none;

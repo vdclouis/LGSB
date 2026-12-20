@@ -11,7 +11,8 @@
 	<link rel="stylesheet" href="../../css/main.css">
 	<style>
 		html, body { width: 1200px; height: 630px; margin: 0; overflow: hidden; }
-		/* sRGB, as the video and JPEG are, not the P3 the site may use. */
+		/* The site's orange, in Display P3: capture.mjs renders the card in
+		   P3 and tags the video and JPEG as P3. */
 		.card {
 			display: flex;
 			align-items: center;
@@ -19,15 +20,18 @@
 			gap: 64px;
 			width: 1200px;
 			height: 630px;
-			background: #ED7839;
+			background: var(--orange);
 		}
 		/* The head as on the site (.eq over tete@2x.png), 1.9x its 175px. */
 		.head { flex: none; width: 332px; }
 		.head img { display: block; width: 100%; }
-		/* The site's title lockup, scaled up 2.1x. */
-		header { margin: 0; text-align: left; }
-		.title-top { font-size: 50px; line-height: 70px; }
-		.title-name { font-size: 104px; line-height: 92px; }
+		/* The site's title lockup (css/main.css), every size scaled by the
+		   same factor so the three lines keep their widths: its 44px name
+		   becomes 104px. Includes the 1px nudge on "Garnier". */
+		header { margin: 0; text-align: left; --s: calc(104 / 44); }
+		.title-top { font-size: calc(24px * var(--s)); line-height: calc(33px * var(--s)); }
+		.title-name { font-size: calc(44px * var(--s)); line-height: calc(40px * var(--s)); }
+		.title-name-last { left: calc(-1px * var(--s)); }
 
 		/* The bars' loop, for the video only: on the site they rest still and
 		   move only with sound (js/equalizer.js), which the video can't play.
@@ -157,7 +161,7 @@
 		<header>
 			<h1>
 				<span class="title-top">Le soundboard</span>
-				<span class="title-name">Laurent <br> Garnier</span>
+				<span class="title-name">Laurent <br> <span class="title-name-last">Garnier</span></span>
 			</h1>
 		</header>
 	</div>

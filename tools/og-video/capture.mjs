@@ -36,13 +36,22 @@ const LOOPS = 4;
 fs.rmSync(frames, { recursive: true, force: true });
 fs.mkdirSync(frames);
 
-const browser = await chromium.launch({ channel: 'chrome' });
+// Rendered in Display P3, as wide-gamut screens show the site: the page
+// then takes the site's P3 colours (css/main.css), and each frame is
+// saved as P3 with its profile.
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--force-color-profile=display-p3-d65'],
+});
 const page = await browser.newPage({
   viewport: { width: WIDTH, height: HEIGHT },
   deviceScaleFactor: SCALE,
   reducedMotion: 'no-preference',
 });
 await page.goto(pathToFileURL(path.join(here, 'card.html')).href);
+if (!(await page.evaluate(() => matchMedia('(color-gamut: p3)').matches))) {
+  throw new Error('The card is not rendering in Display P3');
+}
 // The loop's length, read from the bars' CSS animations, so the video
 // still loops cleanly if it changes.
 const LOOP = await page.evaluate(async () => {
@@ -72,10 +81,15 @@ await browser.close();
 
 const scale = `scale=${WIDTH}:${HEIGHT}:flags=lanczos`;
 // H.264 in MP4 without sound, which every preview that plays video takes.
-// yuv420p and faststart so players can start it straight away.
+// yuv420p and faststart so players can start it straight away. Tagged as
+// P3 (P3-D65 primaries, the sRGB curve, BT.709 YUV), as Apple writes it;
+// players that ignore the tag show the numbers as sRGB, the site's
+// fallback orange.
 execFileSync('ffmpeg', [
   '-loglevel', 'error', '-y', '-framerate', String(FPS), '-i', path.join(frames, '%04d.png'),
-  '-vf', scale, '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-tune', 'animation',
+  '-vf', `${scale}:out_color_matrix=bt709:out_range=tv,` +
+    'setparams=color_primaries=smpte432:color_trc=iec61966-2-1:colorspace=bt709:range=tv',
+  '-c:v', 'libx264', '-preset', 'slow', '-crf', '18', '-tune', 'animation',
   '-pix_fmt', 'yuv420p', '-profile:v', 'high', '-movflags', '+faststart', '-an',
   path.join(root, 'img/og-video.mp4'),
 ]);

@@ -7,7 +7,9 @@
 // Season 1 isn't on SoundCloud: its shows are MP3s on archive.org, listed
 // one by one, and a hidden <audio> element plays them through mp3Player(),
 // which answers the same calls as the embed, so the rest doesn't care
-// which of the two is playing.
+// which of the two is playing. An archive.org MP3 takes a second or two to
+// start, so the Season 1 show the player is likely to go to next is loaded
+// ahead (see warmShow).
 //
 // - It plays the seasons in order, oldest first. Within a season the embed
 //   moves from show to show by itself; at the end of a season this loads
@@ -75,6 +77,7 @@
   var shuffle = false;
   var history = [];      // shows played, for previous in shuffle mode
   var shuffleSeason = null; // the season shuffle goes to next, picked ahead
+  var shuffleShow = null;   // and its show, when that's Season 1 (warmShow)
   var afterLoad = null;  // what to do once a newly loaded season is ready
   var pendingMove = null; // next or previous, pressed while it loaded
   var volume = 100;
@@ -679,8 +682,10 @@
     remember();
     if (shuffle) {
       var s = shuffleSeason !== null && startable(shuffleSeason) ? shuffleSeason : shuffleTo();
+      var i = s === shuffleSeason && shuffleShow !== null ? shuffleShow : 'random';
       shuffleSeason = null;
-      go(s, 'random');
+      shuffleShow = null;
+      go(s, i);
     } else if (index < (counts[season] || 1) - 1) {
       index += 1;
       jump(function () { widget.next(); });
@@ -798,6 +803,7 @@
     if (shuffle && shuffleSeason === null) shuffleSeason = shuffleTo();
     var s = shuffle ? shuffleSeason : index === 0 ? season - 1 : season + 1;
     s = (s + seasons.length) % seasons.length;
+    warmShow(s);
     // Season 1 needs no spare: the MP3 player is always there.
     if (s === season || seasons[s].shows || kept[s] || (embeds.spare && embeds.spare.season === s)) return;
     if (embeds.spare) retire(embeds.spare);
@@ -810,6 +816,30 @@
   // kept, it would pick its show up where it was left, and its paused
   // player could take the system's play and pause keys. prepare loads a
   // new spare once the new show moves.
+  // Load ahead the Season 1 show the player is likely to go to next, s
+  // being the season prepare readies: in shuffle the show it will pick
+  // (picked here, ahead, another than the one playing), otherwise the
+  // season's next show, or Season 1's first or last when next or previous
+  // leads there.
+  function warmShow(s) {
+    var list = seasons[s].shows, here = seasons[season].shows, url = null;
+    if (shuffle) {
+      if (!list) return;
+      if (shuffleShow === null) {
+        var n = list.length;
+        shuffleShow = s === season && n > 1
+          ? (index + 1 + Math.floor(Math.random() * (n - 1))) % n
+          : Math.floor(Math.random() * n);
+      }
+      url = list[shuffleShow].audio;
+    } else if (here && index < here.length - 1) {
+      url = here[index + 1].audio;
+    } else if (list) {
+      url = list[index === 0 ? list.length - 1 : 0].audio;
+    }
+    if (url) mp3s.sc.warm(url);
+  }
+
   function takeSpare(s) {
     var spare = embeds.spare;
     if (spare && spare.ready && spare.season === s) embeds.spare = null;
@@ -929,11 +959,21 @@
   // drives it as it drives SoundCloud. Like the embed it moves on to the
   // season's next show by itself when one ends, unless the FINISH handler
   // has just sent it elsewhere (moves counts the calls that do).
+  //
+  // It has two <audio> elements: one plays (audio), the other (spare)
+  // holds a show loaded ahead (warm), which select swaps in. An MP3's
+  // archive.org link redirects to the server that has the file, which is
+  // slow to answer: a show took a second or two to start, against none
+  // for one loaded ahead. Only its first seconds load (preload metadata).
   function mp3Player() {
     var E = SC.Widget.Events;
-    var audio = document.createElement('audio');
-    audio.preload = 'metadata';
-    root.appendChild(audio); // without controls it isn't drawn
+    function element() {
+      var a = document.createElement('audio');
+      a.preload = 'metadata';
+      root.appendChild(a); // without controls it isn't drawn
+      return a;
+    }
+    var audio = element(), spare = element();
     var shows = [], at = 0, moves = 0, bound = {};
 
     function emit(event, e) {
@@ -955,11 +995,22 @@
       };
     }
     function loaded() { return audio.hasAttribute('src'); }
-    // The show's MP3 goes in only when it's played or skipped to, so a
-    // visit that never plays fetches nothing.
+    function clear(a) {
+      a.pause();
+      a.removeAttribute('src');
+      a.load();
+    }
+    // The show's MP3 goes in only when it's played, skipped to or likely
+    // next, so a visit that never plays fetches nothing.
     function select(i) {
       at = Math.max(0, Math.min(i, shows.length - 1));
-      audio.src = shows[at].audio;
+      var url = shows[at].audio;
+      if (spare.getAttribute('src') === url && !spare.error && audio.getAttribute('src') !== url) {
+        var old = audio;
+        audio = spare;
+        spare = old;
+        clear(spare);
+      } else audio.src = url;
     }
     function play() {
       if (!loaded()) select(at);
@@ -976,13 +1027,19 @@
       };
     }
 
-    audio.addEventListener('play', function () { emit(E.PLAY); });
+    // Only the playing element's events count.
+    function on(type, fn) {
+      [audio, spare].forEach(function (a) {
+        a.addEventListener(type, function () { if (a === audio) fn(); });
+      });
+    }
+    on('play', function () { emit(E.PLAY); });
     // A show that ends pauses too; the embed says only FINISH then.
-    audio.addEventListener('pause', function () { if (!audio.ended) emit(E.PAUSE); });
-    audio.addEventListener('timeupdate', function () {
+    on('pause', function () { if (!audio.ended) emit(E.PAUSE); });
+    on('timeupdate', function () {
       if (!audio.paused) emit(E.PLAY_PROGRESS, { currentPosition: audio.currentTime * 1000 });
     });
-    audio.addEventListener('ended', function () {
+    on('ended', function () {
       var before = moves;
       emit(E.FINISH);
       if (moves === before && at < shows.length - 1) {
@@ -990,7 +1047,7 @@
         play();
       }
     });
-    audio.addEventListener('error', function () { if (loaded()) emit(E.ERROR); });
+    on('error', function () { if (loaded()) emit(E.ERROR); });
 
     return {
       // Put a season's shows in, at its first.
@@ -1000,10 +1057,10 @@
         at = 0;
       },
       // Pause and drop the MP3, so it stops downloading.
-      stop: function () {
-        audio.pause();
-        audio.removeAttribute('src');
-        audio.load();
+      stop: function () { clear(audio); },
+      // Load a show's MP3 ahead in the spare element, by its address.
+      warm: function (url) {
+        if (spare.getAttribute('src') !== url && audio.getAttribute('src') !== url) spare.src = url;
       },
       ready: function () { later(function () { emit(E.READY); }); },
       bind: function (event, fn) { (bound[event] = bound[event] || []).push(fn); },
@@ -1016,7 +1073,9 @@
       skip: move(select),
       next: move(function () { select(at + 1); }),
       prev: move(function () { select(at - 1); }),
-      setVolume: function (v) { audio.volume = Math.max(0, Math.min(1, v / 100)); },
+      setVolume: function (v) {
+        audio.volume = spare.volume = Math.max(0, Math.min(1, v / 100));
+      },
       getCurrentSound: function (fn) { later(fn, sound(at)); },
       getCurrentSoundIndex: function (fn) { later(fn, at); },
       getSounds: function (fn) { later(fn, shows.map(function (s, i) { return sound(i); })); }
