@@ -16,6 +16,8 @@
 //   as any other; previous retraces them.
 // - It tries to start on arrival. Browsers block sound until the visitor
 //   does something, so if that fails it starts on their first click or key.
+// - It keeps going with the tab in the background, where browsers hold
+//   back sound from an embed that hasn't played yet (see prime).
 // - While a soundboard clip plays, the show fades out so the clip comes
 //   through, and back in when it ends.
 // - It tells the equalizer above the head (js/equalizer.js) where the show
@@ -517,16 +519,23 @@
     applyVolume();
     // Leaving Season 1 there's no embed to load the season into, unless
     // the spare had it: a new one loads it, and says READY once it has.
-    if (embeds.live === mp3s) {
-      retire(mp3s);
-      var embed = track(embedFrame(seasons[s].url));
+    // So too in a background tab: loading a season replaces the page in
+    // the embed, and with it what let the embed play there (see prime).
+    // The embed is kept for its season instead, and a new one starts this
+    // season once the tab is shown again.
+    if (embeds.live === mp3s || (document.hidden && embeds.live.played)) {
+      retire(embeds.live);
+      var embed = track(embedFrame(seasons[s].url), s);
       handlers.forEach(function (h) { listen(embed, h[0], h[1]); });
       embeds.live = embed;
       return;
     }
     leaveShow();
+    embeds.live.season = s;
+    embeds.live.played = false;
     widget.load(seasons[season].url, {
       auto_play: false,
+      single_active: false,
       visual: false,
       show_artwork: false,
       show_comments: false,
@@ -557,9 +566,12 @@
   // Picking a season first and then a show favoured the short seasons: a
   // show of Season 6 (8 shows) came up five times as often as one of
   // Season 2 (44). A season's own count once the player has loaded it,
-  // else the one in _data/iiwii.yml.
+  // else the one in _data/iiwii.yml. In a background tab, only among the
+  // seasons that can start there (startable).
   function shuffleTo() {
-    var sizes = seasons.map(function (s, i) { return counts[i] || s.count || 1; });
+    var sizes = seasons.map(function (s, i) {
+      return startable(i) ? counts[i] || s.count || 1 : 0;
+    });
     var r = Math.random() * sizes.reduce(function (a, b) { return a + b; }, 0);
     for (var i = 0; i < sizes.length - 1; i++) {
       if ((r -= sizes[i]) < 0) return i;
@@ -583,7 +595,7 @@
     userPaused = false;
     remember();
     if (shuffle) {
-      var s = shuffleSeason !== null ? shuffleSeason : shuffleTo();
+      var s = shuffleSeason !== null && startable(shuffleSeason) ? shuffleSeason : shuffleTo();
       shuffleSeason = null;
       go(s, 'random');
     } else if (index < (counts[season] || 1) - 1) {
@@ -668,14 +680,20 @@
     });
   }
 
-  // An embed, with season s loaded (or loading) for when it's the spare.
+  // An embed, with season s loaded (or loading). played: it has played
+  // since its season loaded (see prime); at: where its show is, in ms.
   function track(frame, s) {
-    var embed = { frame: frame, sc: SC.Widget(frame), season: s, ready: false };
+    var embed = { frame: frame, sc: SC.Widget(frame), season: s, ready: false, played: false, at: 0 };
+    embed.sc.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
+      embed.at = e.currentPosition;
+      if (e.currentPosition > 0) embed.played = true;
+    });
     embed.sc.bind(SC.Widget.Events.READY, function () {
       if (embed !== embeds.spare) return;
       embed.sc.getSounds(function (sounds) {
         counts[s] = sounds ? sounds.length : 1;
         embed.ready = true;
+        prime(embed);
       });
     });
     return embed;
@@ -698,22 +716,26 @@
     var s = shuffle ? shuffleSeason : index === 0 ? season - 1 : season + 1;
     s = (s + seasons.length) % seasons.length;
     // Season 1 needs no spare: the MP3 player is always there.
-    if (s === season || seasons[s].shows || (embeds.spare && embeds.spare.season === s)) return;
-    if (embeds.spare) embeds.spare.frame.remove();
+    if (s === season || seasons[s].shows || kept[s] || (embeds.spare && embeds.spare.season === s)) return;
+    if (embeds.spare) retire(embeds.spare);
     embeds.spare = track(embedFrame(seasons[s].url), s);
     handlers.forEach(function (h) { listen(embeds.spare, h[0], h[1]); });
   }
 
-  // Switch to the spare if it has season s ready. The embed left behind
-  // goes: kept, it would pick its show up where it was left, and its
-  // paused player could take the system's play and pause keys. prepare
-  // loads a new spare once the new show moves.
+  // Switch to the spare if it has season s ready, or to an embed kept
+  // for it in a background tab (retire). The embed left behind goes:
+  // kept, it would pick its show up where it was left, and its paused
+  // player could take the system's play and pause keys. prepare loads a
+  // new spare once the new show moves.
   function takeSpare(s) {
     var spare = embeds.spare;
-    if (!spare || !spare.ready || spare.season !== s) return false;
+    if (spare && spare.ready && spare.season === s) embeds.spare = null;
+    else if (kept[s]) {
+      spare = kept[s];
+      delete kept[s];
+    } else return false;
     retire(embeds.live);
     embeds.live = spare;
-    embeds.spare = null;
     season = s;
     ready = true;
     applyVolume();
@@ -739,13 +761,74 @@
     });
   }
 
-  // Done with an embed: a SoundCloud one goes (see takeSpare); the MP3
-  // player stays for the next visit to Season 1, but stops downloading its
-  // show, which otherwise goes on and slows the next season's load.
+  // Done with an embed: a SoundCloud one goes (see takeSpare), unless
+  // the tab is in the background and it has played: then it's paused and
+  // kept for its season, as a new one couldn't start there (see prime).
+  // The MP3 player stays for the next visit to Season 1, but stops
+  // downloading its show, which otherwise goes on and slows the next
+  // season's load.
+  var kept = {}; // season -> embed kept while the tab is in the background
   function retire(embed) {
-    if (embed.frame) embed.frame.remove();
-    else embed.sc.stop();
+    if (!embed.frame) {
+      embed.sc.stop();
+    } else if (document.hidden && embed.played) {
+      embed.sc.pause();
+      if (kept[embed.season] && kept[embed.season] !== embed) kept[embed.season].frame.remove();
+      kept[embed.season] = embed;
+    } else {
+      embed.frame.remove();
+    }
   }
+
+  // A tab in the background. There Chrome lets an embed start sound only
+  // if it has played before, and only in the season it has loaded: a new
+  // embed, or one that loads another season, waits silently at 0:00 until
+  // the tab is shown again. A skip within the season goes on playing, as
+  // does the MP3 player once the page has played (its silence, see
+  // keysPlaying). So the spare, once it has its season, plays a moment
+  // here at volume 0 while the tab is shown, and stops back at the start:
+  // with the tab in the background the skip to it then plays. Not on
+  // phones, where an embed's volume can't be set. Embeds are made with
+  // single_active=false, or the spare starting would pause the show.
+  var quietSpares = window.matchMedia('(pointer: fine)').matches;
+  function prime(embed) {
+    if (!quietSpares || embed.played || embed.priming || document.hidden) return;
+    embed.priming = true;
+    embed.sc.setVolume(0);
+    var tries = 0;
+    (function check() {
+      // Taken (takeSpare set its volume) or dropped meanwhile: leave it be.
+      if (embed !== embeds.spare) {
+        embed.priming = false;
+      } else if (embed.at > 500 || ++tries > 30) {
+        // A first play is now and then ignored: asked again every 5 s.
+        embed.priming = false;
+        embed.sc.pause();
+        embed.sc.seekTo(0);
+      } else {
+        if (tries % 10 === 1) embed.sc.play();
+        setTimeout(check, 500);
+      }
+    })();
+  }
+
+  // Can season i start with the tab in the background?
+  function startable(i) {
+    if (!document.hidden || i === season || seasons[i].shows || kept[i]) return true;
+    var spare = embeds.spare;
+    return !!(spare && spare.season === i && spare.ready && spare.played);
+  }
+
+  // Back in front: the kept embeds go (they'd take the play and pause
+  // keys, as above), and a spare that came while away gets its moment.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    Object.keys(kept).forEach(function (s) {
+      kept[s].frame.remove();
+      delete kept[s];
+    });
+    if (embeds.spare && embeds.spare.ready) prime(embeds.spare);
+  });
 
   // Season 1's shows, MP3s on archive.org, played by an <audio> element
   // that answers the embed's calls and sends its events, so the player
@@ -858,7 +941,7 @@
     mp3s = { frame: null, sc: mp3Player(), ready: true };
     var first = seasons[0].shows;
     if (first) mp3s.sc.use(first);
-    widget = connect(first ? mp3s : track(iframe));
+    widget = connect(first ? mp3s : track(iframe, 0));
     widget.bind(SC.Widget.Events.READY, function () {
       onReady();
       autoplay();
@@ -1251,7 +1334,7 @@
   iframe.tabIndex = -1;
   iframe.setAttribute('aria-hidden', 'true');
   iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(firstUrl || '') +
-    '&auto_play=false&visual=false&show_artwork=false&show_comments=false&sharing=false&buying=false&download=false';
+    '&auto_play=false&single_active=false&visual=false&show_artwork=false&show_comments=false&sharing=false&buying=false&download=false';
   if (!seasons[0].shows) root.appendChild(iframe);
 
   var api = document.createElement('script');
