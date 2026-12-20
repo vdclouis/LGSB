@@ -188,6 +188,13 @@
     outgoing.setAttribute('aria-hidden', 'true');
     l.active = 1 - l.active;
     slideName(l);
+    // A name that slid keeps moving as it leaves, then stops once out of
+    // sight, so a hidden slot doesn't animate on (CSS leave: 300ms).
+    var left = outgoing.firstElementChild;
+    if (left && left.slides) {
+      if (animate) setTimeout(function () { stillName(left); }, 400);
+      else stillName(left);
+    }
     if (hadFocus) node.focus({ preventScroll: true });
   }
 

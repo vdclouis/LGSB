@@ -17,6 +17,12 @@
 // drop a title's leading spaces, which would make it jump. A change of
 // track starts it over from the beginning. People who prefer reduced
 // motion keep the still title, cut off by the tab as before.
+//
+// It slides only while the tab is in the background, when the tab strip is
+// where you look to see what plays. In front, the player shows the whole
+// name (and slides it itself), and the whole title stays still for what
+// reads it there: the window's title, and a screen reader on coming to the
+// tab.
 (function () {
   var base = document.title;
   var clips = [];   // labels of the clips playing, the latest last
@@ -46,7 +52,8 @@
   function render() {
     var now = clips.length ? '« ' + clips[clips.length - 1] + ' »' : show;
     var next = now ? now + ' · ' + base : base;
-    var moving = !!now && now.length > FITS && !(calm && calm.matches);
+    var moving = !!now && now.length > FITS && document.hidden &&
+      !(calm && calm.matches);
     if (next === title && moving === (timer !== null)) return;
     title = next;
     clearTimeout(timer);
@@ -65,6 +72,7 @@
   }
 
   if (calm && calm.addEventListener) calm.addEventListener('change', render);
+  document.addEventListener('visibilitychange', render);
 
   window.tabTitle = {
     clipStarted: function (label) { drop(label); clips.push(label); render(); },
