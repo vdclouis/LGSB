@@ -187,8 +187,83 @@
     outgoing.inert = true;
     outgoing.setAttribute('aria-hidden', 'true');
     l.active = 1 - l.active;
+    slideName(l);
     if (hadFocus) node.focus({ preventScroll: true });
   }
+
+  // A name too long for its line slides by while the show plays, like a
+  // car-radio display (and the tab: js/title.js): it rests at its start
+  // for a moment, then moves left and comes round again, a copy following
+  // it with a gap between. The line's edges fade, the left one only while
+  // it moves. Paused, or for people who prefer reduced motion, the name
+  // stays still and ends in an ellipsis, as before. The copy is hidden
+  // from screen readers, so a link keeps its name.
+  var SLIDE_SPEED = 40;   // px a second
+  var SLIDE_REST = 2000;  // ms at the start of each round
+  var SLIDE_FADE = 16;    // px, as in css/main.css
+
+  function stillName(node) {
+    if (node.slideText == null) return;
+    node.slides.forEach(function (a) { a.cancel(); });
+    node.textContent = node.slideText;
+    node.slideText = node.slides = null;
+    node.classList.remove('sliding');
+  }
+
+  function slideName(l) {
+    var node = l.slots[l.active].firstElementChild;
+    if (!node) return;
+    stillName(node);
+    if (!playing || calm.matches || node.scrollWidth <= node.clientWidth) return;
+    var text = node.textContent;
+    var box = document.createElement('span');
+    var strip = document.createElement('span');
+    var copy = document.createElement('span');
+    box.className = 'player-marquee';
+    copy.textContent = text;
+    var echo = copy.cloneNode(true);
+    echo.setAttribute('aria-hidden', 'true');
+    strip.append(copy, echo);
+    box.append(strip);
+    node.slideText = text;
+    node.replaceChildren(box);
+    node.classList.add('sliding');
+    // One round: rest, then move by the name and its gap, so the copy
+    // ends where the name began.
+    var distance = copy.offsetWidth;
+    var duration = SLIDE_REST + distance / SLIDE_SPEED * 1000;
+    var rest = SLIDE_REST / duration;
+    var fade = Math.min(SLIDE_FADE / distance, 0.5) * (1 - rest);
+    var timing = { duration: duration, iterations: Infinity };
+    node.slides = [
+      strip.animate([
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(0)', offset: rest },
+        { transform: 'translateX(' + -distance + 'px)' }
+      ], timing),
+      // The left edge fades in as the name sets off, and out again as
+      // the copy settles where it began.
+      box.animate([
+        { '--player-fade': '0px' },
+        { '--player-fade': '0px', offset: rest },
+        { '--player-fade': SLIDE_FADE + 'px', offset: rest + fade },
+        { '--player-fade': SLIDE_FADE + 'px', offset: 1 - fade },
+        { '--player-fade': '0px' }
+      ], timing)
+    ];
+  }
+
+  function slideNames() {
+    slideName(lines.artist);
+    slideName(lines.title);
+  }
+  // Again when the lines change width, and once the font has loaded.
+  if (window.ResizeObserver) {
+    var lineWidths = new ResizeObserver(slideNames);
+    lineWidths.observe(ui.artistRow);
+    lineWidths.observe(ui.titleRow);
+  }
+  if (document.fonts) document.fonts.ready.then(slideNames);
 
   // Name the show (i < 0: Laurent Garnier and the show) or track i (its
   // artist and title). dir ('next' or 'prev') slides them that way.
@@ -292,6 +367,7 @@
     cycle();
   }
   calm.addEventListener('change', endBreak);
+  calm.addEventListener('change', slideNames);
   function releaseTitle() {
     // On focusout the focus hasn't moved yet: look once it has.
     setTimeout(function () { updateTitle(true); }, 0);
@@ -343,7 +419,7 @@
   function setPlaying(value) {
     var changed = value !== playing;
     playing = value;
-    if (changed) endBreak();
+    if (changed) { endBreak(); slideNames(); }
     root.classList.toggle('playing', value);
     clearTimeout(iconTimer);
     showPause(value);
