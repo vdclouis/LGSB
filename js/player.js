@@ -362,8 +362,11 @@
     }, 30);
   }
 
+  // While another season loads (most of a second), the show being left
+  // plays on, from its start once it's rewound (see leaveShow). Keep it
+  // silent until the new season is ready, or its opening is heard.
   function applyVolume(fade) {
-    setLevel(muted || ducked ? 0 : volume, fade);
+    setLevel(muted || ducked || !ready ? 0 : volume, fade);
     tellEqualizer({ audible: playing && !muted && volume > 0 });
     ui.mute.setAttribute('aria-pressed', String(muted));
     ui.mute.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son');
@@ -427,11 +430,27 @@
   // a show up wherever it last stopped. It preloads only a season's first
   // few shows and ignores play for a later one until that show's details
   // have arrived, so wait for them (a few hundred ms) before playing.
+  //
+  // The seek to the start isn't enough on its own: going back to a show
+  // played before, the embed resumes it at once, and a seek sent while it
+  // gets going is often lost, so the show went on from where it had been
+  // left. So the show we leave is rewound first: coming back to it, or
+  // the embed moving on to it by itself, starts it from the top. Not a
+  // show that failed, though (failures counts it until a show plays): it
+  // never got anywhere, and a seek makes the embed try it again, which
+  // can fail once more and skip a second show.
+  function leaveShow() {
+    if (widget && !failures) widget.seekTo(0);
+  }
+
   var jumpId = 0;
   var landing = false; // a skip is on its way (refreshSound waits)
-  function jump(move) {
+  function jump(move, loaded) {
     var id = ++jumpId;
     landing = true;
+    // Right after a season loads, the embed is on that season's first
+    // show, which nobody has left: a seek would only start it playing.
+    if (!loaded) leaveShow();
     move();
     positionMs = 0;
     render();
@@ -459,6 +478,8 @@
     afterLoad = then || null;
     positionMs = 0;
     render();
+    applyVolume();
+    leaveShow();
     widget.load(seasons[season].url, {
       auto_play: false,
       visual: false,
@@ -476,14 +497,14 @@
   function go(s, i) {
     s = (s + seasons.length) % seasons.length;
     landing = true; // also through a season load, until jump plays
-    var pick = function () {
+    var pick = function (loaded) {
       var n = counts[season] || 1;
       var target = i === 'random' ? Math.floor(Math.random() * n) : i < 0 ? n - 1 : Math.min(i, n - 1);
       index = target;
-      jump(function () { widget.skip(target); });
+      jump(function () { widget.skip(target); }, loaded);
     };
     if (s === season && ready && counts[s]) pick();
-    else loadSeason(s, pick);
+    else loadSeason(s, function () { pick(true); });
   }
 
   function remember() {
