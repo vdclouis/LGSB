@@ -481,7 +481,10 @@
       jump(function () { widget.skip(target); });
     };
     if (s === season && ready && counts[s]) pick();
-    else if (takeSpare(s)) pick();
+    else if (takeSpare(s)) {
+      pick();
+      nudge();
+    }
     else loadSeason(s, pick);
   }
 
@@ -541,7 +544,7 @@
   // season didn't play: it said PLAY, then PAUSE, and sat at 0:00. So a
   // second, spare embed has the season the next skip will likely go to
   // loaded ahead of time (prepare), and the skip switches to it (takeSpare)
-  // and has it play within the click. Other browsers play either way;
+  // and has it play within the click (nudge). Other browsers play either way;
   // there it saves waiting for the load.
   //
   // widget stands for the embed in use: it passes calls on to that one,
@@ -589,9 +592,16 @@
   // Keep the spare on the season the next skip will likely go to: in
   // shuffle mode, the one shuffle goes to next (picked now); otherwise the
   // previous season from a season's first show, else the next. Only once
-  // the show plays: a visit that never plays loads a single season.
+  // the show moves: a visit that never plays loads a single season, and an
+  // autoplay the browser blocks says PLAY too, before its PAUSE.
+  var prepareTimer;
   function prepare() {
+    clearTimeout(prepareTimer);
     if (!playing || !ready) return;
+    if (!positionMs) {
+      prepareTimer = setTimeout(prepare, 1000);
+      return;
+    }
     if (shuffle && shuffleSeason === null) shuffleSeason = Math.floor(Math.random() * seasons.length);
     var s = shuffle ? shuffleSeason : index === 0 ? season - 1 : season + 1;
     s = (s + seasons.length) % seasons.length;
@@ -602,31 +612,38 @@
   }
 
   // Switch to the spare if it has season s ready. The embed left behind
-  // becomes the spare, its season still loaded, for a skip back.
+  // goes: kept, it would pick its show up where it was left, and its
+  // paused player could take the system's play and pause keys. prepare
+  // loads a new spare once the new show moves.
   function takeSpare(s) {
     var spare = embeds.spare;
     if (!spare || !spare.ready || spare.season !== s) return false;
-    var left = embeds.live;
-    left.sc.pause();
-    left.season = season;
-    left.ready = true;
+    embeds.live.frame.remove();
     embeds.live = spare;
-    embeds.spare = left;
+    embeds.spare = null;
     season = s;
     ready = true;
     applyVolume();
-    // An embed that hasn't played yet starts a play a moment after it's
-    // asked, too late for the click, unless its show is all set: so the
-    // play that follows the skip comes too soon. Safari passes the click
-    // on to timers set during it, for a second: so ask again from a few
-    // of those, as the skip settles, until the show moves. (Each ask
-    // pauses and restarts the embed for an instant, so not once it plays.)
+    return true;
+  }
+
+  // After a switch to the spare: an embed that hasn't played yet starts a
+  // play a moment after it's asked, too late for the click, unless its
+  // show is all set; so the jump's play, right after the skip, is often
+  // refused (PLAY, then PAUSE). Safari passes the click on to timers set
+  // during it, for a second: from a few of those, as the skip settles,
+  // ask again, but only after such a refusal. Each ask pauses and
+  // restarts the embed for an instant, and a show that failed would be
+  // tried again.
+  function nudge() {
+    var id = jumpId;
     [300, 600, 900].forEach(function (ms) {
       setTimeout(function () {
-        if (embeds.live === spare && !userPaused && !positionMs) spare.sc.play();
+        if (id === jumpId && !landing && !playing && !positionMs && !userPaused && !failures) {
+          widget.play();
+        }
       }, ms);
     });
-    return true;
   }
 
   // A copy of the embed (made below), playing another playlist.
