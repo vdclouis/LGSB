@@ -157,6 +157,7 @@
     // Mid-skip the playhead is back at 0 but the show is still the old one:
     // leave its names alone until the new show arrives.
     if (!landing) renderTrack(shownMs);
+    keysPosition();
   }
 
   // Put a new name in a line, unless it already shows it (key). It goes
@@ -222,8 +223,9 @@
   // playhead, or the show before its first track; nothing while paused.
   // It follows the track only, not the show's name breaks in the player.
   function updateTab() {
-    if (!window.tabTitle) return;
     var t = tracks && trackIndex >= 0 ? tracks[trackIndex] : null;
+    keysMetadata(t);
+    if (!window.tabTitle) return;
     var text = t ? (t[2] ? t[1] + ' – ' + t[2] : t[1]) : show.text;
     window.tabTitle.show(playing ? text : null);
   }
@@ -336,6 +338,7 @@
     clearTimeout(iconTimer);
     showPause(value);
     ui.play.setAttribute('aria-label', value ? 'Pause' : 'Lecture');
+    keysPlaying(value);
     updateTab();
     tellEqualizer({ audible: playing && !muted && volume > 0, position: positionMs });
   }
@@ -387,6 +390,7 @@
         if (tries < 20) refreshTimer = setTimeout(function () { refreshSound(tries + 1); }, 500);
         return;
       }
+      artwork = sound.artwork_url ? sound.artwork_url.replace('-large.', '-t500x500.') : null;
       setShow(displayTitle(sound.title), sound.title, sound.permalink_url);
       durationMs = sound.full_duration || sound.duration || durationMs;
       loadTracks((sound.permalink_url || '').replace(/^https:\/\/soundcloud\.com\//, ''));
@@ -765,6 +769,143 @@
   ['play', 'pause', 'ended'].forEach(function (type) {
     document.addEventListener(type, duck, true);
   });
+
+  // The keyboard's media keys, and the system's Now Playing controls.
+  // The browser hands them to the frame that makes the sound: here that's
+  // SoundCloud's embed, which answers play and pause but not previous or
+  // next, and Chrome ignores this page's answers while the page itself
+  // plays nothing. So while the show plays, the page also plays a few
+  // seconds of silence on a loop: the keys then come here, and do what
+  // the player's own buttons do. The system shows what this page says
+  // plays (keysMetadata) instead of what the embed says.
+  // Only with a mouse or trackpad, where there are media keys: on phones
+  // a second player might interrupt the show, and it's untried there.
+  var keys = 'mediaSession' in navigator && 'MediaMetadata' in window &&
+    window.matchMedia('(pointer: fine)').matches;
+  var silence = null;
+  var artwork = null;     // the show's square picture on SoundCloud
+
+  // Ten seconds of silence as a WAV file: long enough that Chrome counts
+  // it as something playing, not a short sound effect.
+  function silentWav(seconds) {
+    var rate = 8000, n = rate * seconds;
+    var data = new DataView(new ArrayBuffer(44 + n));
+    var text = function (at, s) {
+      for (var i = 0; i < s.length; i++) data.setUint8(at + i, s.charCodeAt(i));
+    };
+    text(0, 'RIFF'); data.setUint32(4, 36 + n, true); text(8, 'WAVE');
+    text(12, 'fmt '); data.setUint32(16, 16, true); data.setUint16(20, 1, true);
+    data.setUint16(22, 1, true); data.setUint32(24, rate, true);
+    data.setUint32(28, rate, true); data.setUint16(32, 1, true);
+    data.setUint16(34, 8, true); text(36, 'data'); data.setUint32(40, n, true);
+    for (var i = 0; i < n; i++) data.setUint8(44 + i, 128); // 8-bit silence
+    return URL.createObjectURL(new Blob([data.buffer], { type: 'audio/wav' }));
+  }
+
+  // Follow the show: silence while it plays, none while it's paused. The
+  // show can start on arrival with no click yet, but the browser may not
+  // let the page itself play then: until the visitor's first click or
+  // key, the keys stay with the embed (play and pause only), as before.
+  var keysWaiting = false;
+  function keysPlaying(on) {
+    if (!keys) return;
+    if (on) {
+      if (!silence) {
+        silence = new Audio(silentWav(10));
+        silence.loop = true;
+      }
+      silence.play().catch(function () {
+        if (keysWaiting) return;
+        keysWaiting = true;
+        var retry = function () {
+          ['pointerdown', 'keydown'].forEach(function (type) {
+            document.removeEventListener(type, retry, true);
+          });
+          keysWaiting = false;
+          if (playing) keysPlaying(true);
+        };
+        ['pointerdown', 'keydown'].forEach(function (type) {
+          document.addEventListener(type, retry, true);
+        });
+      });
+    } else {
+      if (silence) silence.pause();
+      keysHeld = document.hasFocus();
+    }
+    navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
+  }
+
+  // A soundboard clip that starts while the show is paused takes the
+  // page's place with Chrome, which then forgets the paused show. A clip
+  // is too short to take the keys itself, and once it ends the page has
+  // nothing left playing or paused: the play key went nowhere. So when a
+  // clip ends with the show paused, play the silence for an instant to
+  // bring the page back, paused, and the play key starts the show again.
+  // But only if the visitor hasn't left the page since pausing the show:
+  // they may have started something else meanwhile, in another app, and
+  // the keys belong to that now. The page can't see what the system plays,
+  // only that its window lost focus, so after that the clip leaves the
+  // keys alone, as before.
+  var keysHeld = false;   // paused here, and the window kept its focus
+  window.addEventListener('blur', function () { keysHeld = false; });
+  function keysBack(e) {
+    if (!keys || !silence || playing || !keysHeld || clipPlaying()) return;
+    if (!e.target.matches || !e.target.matches('.data audio')) return;
+    silence.play().then(function () {
+      if (!playing) silence.pause();
+    }).catch(function () {});
+  }
+  document.addEventListener('ended', keysBack, true);
+
+  // What the system shows: the track and its artist, or the show and
+  // Laurent Garnier, as the player does.
+  function keysMetadata(t) {
+    if (!keys) return;
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: t ? t[2] || t[1] : show.text,
+      artist: t && t[2] ? t[1] : 'Laurent Garnier',
+      album: show.text,
+      artwork: artwork ? [{ src: artwork, sizes: '500x500' }] : []
+    });
+  }
+
+  // Where the show is, else the system would count the silence's ten
+  // seconds over and over.
+  function keysPosition() {
+    if (!keys || !durationMs || !navigator.mediaSession.setPositionState) return;
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: durationMs / 1000,
+        position: Math.min(positionMs, durationMs) / 1000,
+        playbackRate: 1
+      });
+    } catch (e) {}
+  }
+
+  if (keys) {
+    // Play and pause as a tap on the button does, so the icon answers too.
+    navigator.mediaSession.setActionHandler('play', function () {
+      if (!playing) ui.play.click();
+    });
+    navigator.mediaSession.setActionHandler('pause', function () {
+      if (playing) ui.play.click();
+    });
+    navigator.mediaSession.setActionHandler('previoustrack', function () {
+      skip(ui.prev, 'prev', previous);
+    });
+    navigator.mediaSession.setActionHandler('nexttrack', function () {
+      skip(ui.next, 'next', next);
+    });
+    // Dragging the system's position bar seeks as the page's own bar does.
+    // The embed answered this before; now the page owns Now Playing.
+    navigator.mediaSession.setActionHandler('seekto', function (details) {
+      if (!widget || !durationMs || details.seekTime == null) return;
+      positionMs = Math.max(0, Math.min(details.seekTime * 1000, durationMs));
+      widget.seekTo(positionMs);
+      render();
+      tellEqualizer({ position: positionMs });
+    });
+  }
 
   // The hidden embed, and SoundCloud's Widget API.
   var iframe = document.createElement('iframe');
