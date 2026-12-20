@@ -452,6 +452,12 @@
   }
 
   function loadSeason(s, then) {
+    // A season the spare embed has ready needs no load (see prepare).
+    if (takeSpare((s + seasons.length) % seasons.length)) {
+      if (then) then();
+      nudge();
+      return;
+    }
     season = (s + seasons.length) % seasons.length;
     ready = false; // until onReady has counted its shows
     afterLoad = then || null;
@@ -481,10 +487,6 @@
       jump(function () { widget.skip(target); });
     };
     if (s === season && ready && counts[s]) pick();
-    else if (takeSpare(s)) {
-      pick();
-      nudge();
-    }
     else loadSeason(s, pick);
   }
 
@@ -630,14 +632,14 @@
   // After a switch to the spare: an embed that hasn't played yet starts a
   // play a moment after it's asked, too late for the click, unless its
   // show is all set; so the jump's play, right after the skip, is often
-  // refused (PLAY, then PAUSE). Safari passes the click on to timers set
-  // during it, for a second: from a few of those, as the skip settles,
-  // ask again, but only after such a refusal. Each ask pauses and
-  // restarts the embed for an instant, and a show that failed would be
-  // tried again.
+  // refused (PLAY, then PAUSE), at times most of a second later. Safari
+  // passes the click on to timers set during it, for just under a second:
+  // from a few of those, as the skip settles, ask again, but only after
+  // such a refusal. Each ask pauses and restarts the embed for an
+  // instant, and a show that failed would be tried again.
   function nudge() {
     var id = jumpId;
-    [300, 600, 900].forEach(function (ms) {
+    [250, 400, 550, 700, 850, 950].forEach(function (ms) {
       setTimeout(function () {
         if (id === jumpId && !landing && !playing && !positionMs && !userPaused && !failures) {
           widget.play();
