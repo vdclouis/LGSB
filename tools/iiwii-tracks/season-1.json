@@ -1,0 +1,138 @@
+{
+ "_": [
+  "Season 1's tracklists, for the tools here (archive.mjs): its shows aren't on",
+  "SoundCloud, whose descriptions give the other seasons' tracks. Keyed by",
+  "each show's archive.org page, as in _data/iiwii.yml. From MixesDB",
+  "(source), checked against kdbuzz.com's posts for shows 1, 2, 3 and 8;",
+  "labels left out, obvious misspellings corrected."
+ ],
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs001": {
+  "source": "https://www.mixesdb.com/w/2010-01-03_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_1)",
+  "tracks": [
+   "Ghostface Killah Feat. Ne-Yo - Back Like That (Marky & Bungle Remix)",
+   "Redshape - Man Out Of Time",
+   "Harold López-Nussa Trio - La Jungla",
+   "Franz Kirmann - Little Baby Eyes",
+   "Donacha Costello - Ten Thousand Hours",
+   "Combinator - Cordpatt",
+   "Radiohead - These Are My Twisted Words",
+   "Diversion Tactics - Can't Swim",
+   "Schema - Street Scum",
+   "Moonstar - Laham Baagine",
+   "Alex Long - Simskiff (Psycatron Remix)"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs002_10.01.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-01-10_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_2)",
+  "tracks": [
+   "Comfort Fit - Lucifer (Laurent Garnier Remix)",
+   "Portformat - Purple Planet",
+   "Doctor Alimentado - Mary Lou",
+   "Chymera - Big Brother",
+   "Sound Pebbles - Red Orange Purple And Blue",
+   "Aufgang - Prelude Du Passé",
+   "Los Invasores - El Raton",
+   "Ian O'donovan - Cyberian Snowstorm",
+   "Pablo Ascenso & Juan Deminicis - Selfish",
+   "Illskillz - Backtrack"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs003_17.01.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-01-17_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_3)",
+  "tracks": [
+   "Sebastien Tellier - L'Amour Et La Violence (Floating Points Remix)",
+   "The Killer Meters - Stomp Part 2",
+   "Talen - The Vibes",
+   "Orchun K - Confession Of A Shiftless Prayer",
+   "Asc - Focus Inwards",
+   "The Others - Kingpin",
+   "Lhasa - El Desierto",
+   "BB Boogie - Tell Him Again (Bugz In The Attic Remix)",
+   "Hiro - Woman Of Colour",
+   "Andre Lodemann - Still Dreaming",
+   "Cortney Tidwell - Oslo (Hands Off Cuba Remix)",
+   "Mr. Scruff - Fresh Noodles"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs004_24.01.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-01-24_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_4)",
+  "tracks": [
+   "Yukihiro Fukutomi - Continuous Function",
+   "A Hundred Birds - Throw",
+   "Tomoki Tamura - Tribute (Luke Solomon Remix)",
+   "Nicolas Jaar - Your Waltz",
+   "Mulatu Astatke - Chinese New Year",
+   "Noah D Feat. Einstein - Killing Time",
+   "The Shitty Limits - Here Are The Limits",
+   "Massive Attack - Pray For Rain",
+   "Mildiou - De Natura Rerun",
+   "Fuckpony - Fall Into Me",
+   "Kyoto Jazz Massive - The Brightness Of These Days"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs005_31.01.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-01-31_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_5)",
+  "tracks": [
+   "Reso - Hyperglide",
+   "Breakestra - Posed To Be",
+   "DJ Nasty - Final Countdown",
+   "Floating Points - Truly",
+   "SPL - Back At It",
+   "Smog - Rock Bottom Riser",
+   "Julien Dyne - Incredulous",
+   "Argy - What Time Is It",
+   "Art Of Tones - Call The Shots",
+   "Ghislain Poirier - Let Them Hate",
+   "Mage - Just Say"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs006_07.02.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-02-07_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_6)",
+  "tracks": [
+   "Havana Cultura",
+   "Kigma - Let Me Free",
+   "Master H - Magic K (Christian Prommer Remix)",
+   "Itamar Sagi - One Million Oaks",
+   "Boozou Bajou - Sign",
+   "Caper - Jump Up",
+   "Madman Jaga - Hankuri",
+   "Davina - Don't You Want It",
+   "Bugz In The Attic - Zombie",
+   "DJ Le Roi - Get Ready (Halo Remix)"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs007_14.02.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-02-14_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_7)",
+  "tracks": [
+   "Shur-i-kan - Night In Tokyo",
+   "Prodigy - Invaders Must Die (Yuksek Remix)",
+   "Major Lazer - Hold The Line",
+   "Taho - Iuila Temple",
+   "Alain Bashung - Residents De La Republique",
+   "Robert Logan - Inscape (Snorkle Remix)",
+   "Ono - Sigma",
+   "Deepside - French",
+   "Big Money Makers - My Rock N Roll",
+   "Bonobo - The Keeper (Redeyes Remix)",
+   "Rueben Wilson - Got To Get Your Own",
+   "Wganda Kenya - Tift Hayed (Cronk Family Enterprises Rexork)"
+  ]
+ },
+ "https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs008_21.02.2010_": {
+  "source": "https://www.mixesdb.com/w/2010-02-21_-_Laurent_Garnier_-_It_Is_What_It_Is_(Le_Mouv'_8)",
+  "tracks": [
+   "Alif Tree - Que Tu",
+   "Skuff And Inja - Kickstart",
+   "K'naan Feat. Mos Def & Chali 2na - America (Nairobi Edit)",
+   "Alexxei N Nig - The Last Romance",
+   "Ryan Davis - Prior",
+   "Cortney Tidwell - Sun And Moon (Hands Off Cuba Remix)",
+   "Matt Flores - Have A Nice Day",
+   "Drumsound And Bassline Smith - R U Ready",
+   "Marky & Spy - Swerve",
+   "Ricardo Trobar - Mi Pieza Esta Liena De Cosas (Applescal Remix)",
+   "Fries And Bridges - Forever This",
+   "Greg Wilson - Mercy"
+  ]
+ }
+}

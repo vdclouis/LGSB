@@ -12,7 +12,8 @@
 // - It plays the seasons in order, oldest first. Within a season the embed
 //   moves from show to show by itself; at the end of a season this loads
 //   the next one, and after the last season it starts over.
-// - Shuffle picks a random show from any season; previous retraces them.
+// - Shuffle picks a random show from all the seasons, each show as likely
+//   as any other; previous retraces them.
 // - It tries to start on arrival. Browsers block sound until the visitor
 //   does something, so if that fails it starts on their first click or key.
 // - While a soundboard clip plays, the show fades out so the clip comes
@@ -547,6 +548,21 @@
     else loadSeason(s, function () { pick(true); });
   }
 
+  // The season shuffle goes to: picked in proportion to its shows, then a
+  // show in it at random (go), so every show is as likely as any other.
+  // Picking a season first and then a show favoured the short seasons: a
+  // show of Season 6 (8 shows) came up five times as often as one of
+  // Season 2 (44). A season's own count once the player has loaded it,
+  // else the one in _data/iiwii.yml.
+  function shuffleTo() {
+    var sizes = seasons.map(function (s, i) { return counts[i] || s.count || 1; });
+    var r = Math.random() * sizes.reduce(function (a, b) { return a + b; }, 0);
+    for (var i = 0; i < sizes.length - 1; i++) {
+      if ((r -= sizes[i]) < 0) return i;
+    }
+    return sizes.length - 1;
+  }
+
   function remember() {
     history.push([season, index]);
     if (history.length > 50) history.shift();
@@ -557,7 +573,7 @@
     userPaused = false;
     remember();
     if (shuffle) {
-      var s = shuffleSeason !== null ? shuffleSeason : Math.floor(Math.random() * seasons.length);
+      var s = shuffleSeason !== null ? shuffleSeason : shuffleTo();
       shuffleSeason = null;
       go(s, 'random');
     } else if (index < (counts[season] || 1) - 1) {
@@ -663,7 +679,7 @@
       prepareTimer = setTimeout(prepare, 1000);
       return;
     }
-    if (shuffle && shuffleSeason === null) shuffleSeason = Math.floor(Math.random() * seasons.length);
+    if (shuffle && shuffleSeason === null) shuffleSeason = shuffleTo();
     var s = shuffle ? shuffleSeason : index === 0 ? season - 1 : season + 1;
     s = (s + seasons.length) % seasons.length;
     // Season 1 needs no spare: the MP3 player is always there.

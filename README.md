@@ -94,10 +94,14 @@ To rebuild it after new shows go up, with Node 18 or later:
 1. Run the site locally, paste `tools/iiwii-tracks/collect.js` into the
    browser console, and move the `shows.json` it downloads to
    `tools/iiwii-tracks/work/`.
-2. `node tools/iiwii-tracks/waveforms.mjs`
-3. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
+2. `node tools/iiwii-tracks/archive.mjs`, which adds Season 1. Its shows
+   aren't on SoundCloud, so their tracklists come from
+   `tools/iiwii-tracks/season-1.json` (from MixesDB) and their waveforms
+   from decoding the MP3s with ffmpeg (a few minutes the first time).
+3. `node tools/iiwii-tracks/waveforms.mjs`
+4. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
    it keeps what it found in `work/`, so a rerun only looks up new ones)
-4. `node tools/iiwii-tracks/build.mjs`, which writes `data/iiwii-tracks.json`
+5. `node tools/iiwii-tracks/build.mjs`, which writes `data/iiwii-tracks.json`
 
 ## Run it locally
 
