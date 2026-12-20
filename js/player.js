@@ -764,6 +764,8 @@
   // Done with an embed: a SoundCloud one goes (see takeSpare), unless
   // the tab is in the background and it has played: then it's paused and
   // kept for its season, as a new one couldn't start there (see prime).
+  // Rewound first, as leaveShow does: coming back to that show, a jump's
+  // own seek to the start is often lost.
   // The MP3 player stays for the next visit to Season 1, but stops
   // downloading its show, which otherwise goes on and slows the next
   // season's load.
@@ -772,6 +774,7 @@
     if (!embed.frame) {
       embed.sc.stop();
     } else if (document.hidden && embed.played) {
+      if (!failures) embed.sc.seekTo(0);
       embed.sc.pause();
       if (kept[embed.season] && kept[embed.season] !== embed) kept[embed.season].frame.remove();
       kept[embed.season] = embed;
@@ -790,9 +793,11 @@
   // with the tab in the background the skip to it then plays. Not on
   // phones, where an embed's volume can't be set. Embeds are made with
   // single_active=false, or the spare starting would pause the show.
+  // Only while the show plays: with it paused, the spare starting would
+  // take over the play and pause keys (the show's PLAY tries again).
   var quietSpares = window.matchMedia('(pointer: fine)').matches;
   function prime(embed) {
-    if (!quietSpares || embed.played || embed.priming || document.hidden) return;
+    if (!quietSpares || !playing || embed.played || embed.priming || document.hidden) return;
     embed.priming = true;
     embed.sc.setVolume(0);
     var tries = 0;
@@ -819,14 +824,20 @@
     return !!(spare && spare.season === i && spare.ready && spare.played);
   }
 
-  // Back in front: the kept embeds go (they'd take the play and pause
-  // keys, as above), and a spare that came while away gets its moment.
-  document.addEventListener('visibilitychange', function () {
-    if (document.hidden) return;
+  // The kept embeds go once they're no longer needed: they could take the
+  // play and pause keys (see takeSpare). So back in front, and when the
+  // visitor pauses: with nothing playing, the play key could start one.
+  function dropKept() {
     Object.keys(kept).forEach(function (s) {
       kept[s].frame.remove();
       delete kept[s];
     });
+  }
+
+  // Back in front, a spare that came while away gets its moment too.
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) return;
+    dropKept();
     if (embeds.spare && embeds.spare.ready) prime(embeds.spare);
   });
 
@@ -950,6 +961,7 @@
       if (!arriving) setPlaying(true);
       refreshSound();
       applyVolume();
+      if (embeds.spare && embeds.spare.ready) prime(embeds.spare);
     });
     widget.bind(SC.Widget.Events.PAUSE, function () {
       arriving = false;
@@ -1031,8 +1043,10 @@
     iconTimer = setTimeout(function () { showPause(playing); }, 4000);
     userPaused = playing;
     arriving = false;
-    if (playing) widget.pause();
-    else widget.play();
+    if (playing) {
+      dropKept();
+      widget.pause();
+    } else widget.play();
   });
   // Next and previous: the arrows squash into the bar (css/main.css), and
   // the show they bring slides in from that side.
