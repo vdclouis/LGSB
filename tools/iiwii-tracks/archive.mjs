@@ -1,4 +1,6 @@
-// Step 1b: add Season 1 to work/shows.json and work/waves.json. Its shows
+// Step 1b: add Season 1 to work/shows.json and work/waves.json, and write
+// each show's waveform where _data/iiwii.yml says (waveform), for the
+// equalizer. Its shows
 // aren't on SoundCloud (collect.js skips them): they're MP3s on archive.org,
 // listed in _data/iiwii.yml, with their tracklists in season-1.json. Each
 // MP3 is decoded with ffmpeg (needs it on the PATH; about an hour of audio
@@ -16,7 +18,8 @@ const SAMPLES = 1800, RATE = 4000; // Hz, plenty for loudness
 
 // The seasons in _data/iiwii.yml that list their shows. A small reader for
 // that file's own layout, not YAML in general: "- season: n", then under
-// "shows:" one "- title:" per show, followed by its page, audio, duration.
+// "shows:" one "- title:" per show, followed by its page, audio, duration
+// and waveform.
 function archiveSeasons() {
   const out = [];
   let season = null, show = null;
@@ -24,7 +27,7 @@ function archiveSeasons() {
     let m;
     if ((m = /^- season:\s*(\d+)/.exec(line))) { season = { season: +m[1], shows: [] }; out.push(season); show = null; }
     else if ((m = /^\s+- title:\s*"?(.*?)"?\s*$/.exec(line)) && season) { show = { title: m[1] }; season.shows.push(show); }
-    else if ((m = /^\s+(page|audio|duration):\s*(\S+)/.exec(line)) && show) show[m[1]] = m[1] === 'duration' ? +m[2] : m[2];
+    else if ((m = /^\s+(page|audio|duration|waveform):\s*(\S+)/.exec(line)) && show) show[m[1]] = m[1] === 'duration' ? +m[2] : m[2];
   }
   return out.filter(s => s.shows.length);
 }
@@ -78,6 +81,12 @@ for (const s of archiveSeasons()) {
       console.log(Math.round(w.ms / 1000) + ' s');
       fs.writeFileSync('waves.json', JSON.stringify(waves));
       fs.writeFileSync('archive-lengths.json', JSON.stringify(lengths));
+    }
+    // In SoundCloud's waveform format, so the player reads both alike.
+    if (show.waveform) {
+      const file = path.join(here, '../..', show.waveform);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, JSON.stringify({ width: waves[show.page].length, height: 140, samples: waves[show.page] }) + '\n');
     }
     if (!list) console.warn('No tracklist for', show.page);
     shows.push({

@@ -10,8 +10,10 @@
 # Season 1 isn't on SoundCloud. It ran on Le Mouv' from 3 January to
 # 27 June 2010, 26 weekly shows; listeners' recordings of the first eight
 # are on archive.org, so its shows are listed one by one: the MP3 (audio),
-# its archive.org page (page, which the title links to) and its length in
-# seconds (duration), which the player shows before the MP3 has loaded.
+# its archive.org page (page, which the title links to), its length in
+# seconds (duration), which the player shows before the MP3 has loaded, and
+# its waveform (waveform), which tools/iiwii-tracks/archive.mjs makes from
+# the MP3 and the equalizer follows, as it does SoundCloud's.
 # Couleur 3 recordings from March 2010 are on archive.org too
 # (LaurentGarnierCouleur3), probably shows 10 to 13; they're left out
 # until someone checks which shows they are.
@@ -22,34 +24,42 @@
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs001
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs001/ItIsWhatItIs00103.01.2010.mp3
       duration: 3602
+      waveform: data/iiwii-waves/season-1-show-1.json
     - title: "IIWII S01 - Show 02 (2010-01-10, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs002_10.01.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs002_10.01.2010_/ItIsWhatItIs00210.01.2010.mp3
       duration: 3616
+      waveform: data/iiwii-waves/season-1-show-2.json
     - title: "IIWII S01 - Show 03 (2010-01-17, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs003_17.01.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs003_17.01.2010_/ItIsWhatItIs00317.01.2010.mp3
       duration: 3556
+      waveform: data/iiwii-waves/season-1-show-3.json
     - title: "IIWII S01 - Show 04 (2010-01-24, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs004_24.01.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs004_24.01.2010_/ItIsWhatItIs00424.01.2010.mp3
       duration: 3635
+      waveform: data/iiwii-waves/season-1-show-4.json
     - title: "IIWII S01 - Show 05 (2010-01-31, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs005_31.01.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs005_31.01.2010_/ItIsWhatItIs00531.01.2010.mp3
       duration: 3507
+      waveform: data/iiwii-waves/season-1-show-5.json
     - title: "IIWII S01 - Show 06 (2010-02-07, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs006_07.02.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs006_07.02.2010_/ItIsWhatItIs00607.02.2010.mp3
       duration: 3618
+      waveform: data/iiwii-waves/season-1-show-6.json
     - title: "IIWII S01 - Show 07 (2010-02-14, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs007_14.02.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs007_14.02.2010_/ItIsWhatItIs00714.02.2010.mp3
       duration: 3499
+      waveform: data/iiwii-waves/season-1-show-7.json
     - title: "IIWII S01 - Show 08 (2010-02-21, Le Mouv')"
       page: https://archive.org/details/LaurentGarnierLaurentGarnier-ItIsWhatItIs008_21.02.2010_
       audio: https://archive.org/download/LaurentGarnierLaurentGarnier-ItIsWhatItIs008_21.02.2010_/ItIsWhatItIs00821.02.2010.mp3
       duration: 3665
+      waveform: data/iiwii-waves/season-1-show-8.json
 - season: 2
   url: https://soundcloud.com/laurent-garnier/sets/it-is-what-it-is-season-02
   count: 44

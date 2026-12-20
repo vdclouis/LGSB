@@ -97,7 +97,8 @@ To rebuild it after new shows go up, with Node 18 or later:
 2. `node tools/iiwii-tracks/archive.mjs`, which adds Season 1. Its shows
    aren't on SoundCloud, so their tracklists come from
    `tools/iiwii-tracks/season-1.json` (from MixesDB) and their waveforms
-   from decoding the MP3s with ffmpeg (a few minutes the first time).
+   from decoding the MP3s with ffmpeg (a few minutes the first time). It
+   also writes those waveforms to `data/iiwii-waves/`, for the equalizer.
 3. `node tools/iiwii-tracks/waveforms.mjs`
 4. `node tools/iiwii-tracks/lookup.mjs` (about a second per new track;
    it keeps what it found in `work/`, so a rerun only looks up new ones)

@@ -414,11 +414,12 @@
   }
 
   // The show's waveform, for the equalizer: SoundCloud publishes it as
-  // JSON, about 1,800 loudness samples over the whole show.
+  // JSON, about 1,800 loudness samples over the whole show. Season 1's are
+  // files of this site's own, in the same format (data/iiwii-waves).
   function loadWaveform(url) {
     if (url === waveformUrl) return;
     waveformUrl = url;
-    if (!url || !/^https:\/\/wave\.sndcdn\.com\//.test(url)) {
+    if (!url || !/^(https:\/\/wave\.sndcdn\.com\/|data\/iiwii-waves\/)/.test(url)) {
       tellEqualizer({ waveform: null });
       return;
     }
@@ -757,7 +758,7 @@
         permalink_url: s.page,
         duration: s.duration * 1000, // ahead of the MP3's own, which needs a fetch
         full_duration: s.duration * 1000,
-        waveform_url: null,
+        waveform_url: s.waveform || null,
         artwork_url: null
       };
     }
