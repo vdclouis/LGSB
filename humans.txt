@@ -14,6 +14,7 @@ layout: null
 	Site: https://www.artlambi.be
 
 	Pierre Van der Eecken
+	GitHub: https://github.com/pvde
 
 /* THANKS */
 
