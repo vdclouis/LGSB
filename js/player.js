@@ -22,6 +22,8 @@
 //   back sound from an embed that hasn't played yet (see prime).
 // - While a soundboard clip plays, the show fades out so the clip comes
 //   through, and back in when it ends.
+// - It remembers where the visitor stopped, and on their next visit picks
+//   the show up there, with their shuffle, volume and mute (see Resuming).
 // - It tells the equalizer above the head (js/equalizer.js) where the show
 //   is and how loud it gets, so the bars dance to it.
 // - The title row names the show, then after a few seconds the track
@@ -78,6 +80,13 @@
   var history = [];      // shows played, for previous in shuffle mode
   var shuffleSeason = null; // the season shuffle goes to next, picked ahead
   var shuffleShow = null;   // and its show, when that's Season 1 (warmShow)
+  var showId = null;     // the current show's SoundCloud id, or Season 1 page
+  var resume = null;     // where the last visit stopped, until it's gone to
+  var resumeAt = null;   // ms the resumed show seeks to, until it's there
+  var resumeTries = 0;
+  var resumeSent = 0;
+  var resuming = false;  // resumeShow is on its way to the show
+  var keepPlace = false; // the resume gave up short of the spot: keep it saved
   var afterLoad = null;  // what to do once a newly loaded season is ready
   var pendingMove = null; // next or previous, pressed while it loaded
   var volume = 100;
@@ -460,9 +469,10 @@
 
   // While another season loads (most of a second), the show being left
   // plays on, from its start once it's rewound (see leaveShow). Keep it
-  // silent until the new season is ready, or its opening is heard.
+  // silent until the new season is ready, or its opening is heard. So too
+  // a resumed show, until it has got to where the last visit stopped.
   function applyVolume(fade) {
-    setLevel(muted || ducked || !ready ? 0 : volume, fade);
+    setLevel(muted || ducked || !ready || resumeAt !== null ? 0 : volume, fade);
     tellEqualizer({ audible: playing && !muted && volume > 0 });
     ui.mute.setAttribute('aria-pressed', String(muted));
     ui.mute.setAttribute('aria-label', muted ? 'Remettre le son' : 'Couper le son');
@@ -492,6 +502,7 @@
         if (tries < 20) refreshTimer = setTimeout(function () { refreshSound(tries + 1); }, 500);
         return;
       }
+      showId = sound.id || sound.permalink_url || null;
       artwork = sound.artwork_url ? sound.artwork_url.replace('-large.', '-t500x500.') : null;
       setShow(displayTitle(sound.title), sound.title, sound.permalink_url);
       durationMs = sound.full_duration || sound.duration || durationMs;
@@ -548,6 +559,8 @@
   function jump(move, loaded) {
     var id = ++jumpId;
     landing = true;
+    showId = null;
+    cancelResume();
     // Right after a season loads, the embed is on that season's first
     // show, which nobody has left: a seek would only start it playing.
     if (!loaded) leaveShow();
@@ -636,6 +649,7 @@
   // one in the embed; i = -1 means its last show, 'random' any show.
   function go(s, i) {
     s = (s + seasons.length) % seasons.length;
+    cancelResume();
     landing = true; // also through a season load, until jump plays
     var pick = function (loaded) {
       var n = counts[season] || 1;
@@ -986,6 +1000,7 @@
     function sound(i) {
       var s = shows[i];
       return s && {
+        id: s.page,
         title: s.title,
         permalink_url: s.page,
         duration: s.duration * 1000, // ahead of the MP3's own, which needs a fetch
@@ -1090,12 +1105,21 @@
     return frame;
   }
 
+  // The page starts on Season 1's first show, or where the last visit
+  // stopped (resume): in that show's season, made ready below.
   function start() {
     mp3s = { frame: null, sc: mp3Player(), ready: true };
-    var first = seasons[0].shows;
+    season = startSeason;
+    var first = seasons[season].shows;
     if (first) mp3s.sc.use(first);
-    widget = connect(first ? mp3s : track(iframe, 0));
+    widget = connect(first ? mp3s : track(iframe, season));
     widget.bind(SC.Widget.Events.READY, function () {
+      if (resume) {
+        landing = true; // onReady's look at the show waits for resumeShow
+        onReady();
+        resumeShow();
+        return;
+      }
       onReady();
       autoplay();
     });
@@ -1108,6 +1132,7 @@
     widget.bind(SC.Widget.Events.PAUSE, function () {
       arriving = false;
       setPlaying(false);
+      save();
     });
     widget.bind(SC.Widget.Events.PLAY_PROGRESS, function (e) {
       if (arriving) {
@@ -1116,13 +1141,20 @@
         prepare(); // refreshSound's call came while this play didn't count yet
       }
       if (e.currentPosition > 0) failures = 0;
+      if (resumeAt !== null && !reached(e.currentPosition)) return;
       positionMs = e.currentPosition;
       render();
       tellEqualizer({ position: positionMs });
+      if (Date.now() - savedAt > SAVE_EVERY) save();
     });
     // The embed moves to the next show in a season by itself. After the
     // season's last show, or in shuffle mode, pick the next one here.
     widget.bind(SC.Widget.Events.FINISH, function () {
+      // Until the next show is read (refreshSound) and moves, the place
+      // would be the next show at the end of this one.
+      showId = null;
+      positionMs = 0;
+      keepPlace = false;
       var wasLast = index >= (counts[season] || 1) - 1;
       if (shuffle || wasLast) next();
       else remember();
@@ -1132,6 +1164,7 @@
     // give up rather than cycle through every season for ever.
     widget.bind(SC.Widget.Events.ERROR, function () {
       arriving = false;
+      landed();
       if (userPaused || ++failures > MAX_FAILURES) return;
       setTimeout(next, 500);
     });
@@ -1148,12 +1181,15 @@
   // plays. So this first play only counts once the show moves, at its
   // first progress; otherwise the pause icon flashes on arrival. Any play
   // the visitor asks for counts at once, as before.
+  // quiet: don't play now, only start on that first click (see resumeShow).
   var triedAutoplay = false;
-  function autoplay() {
+  function autoplay(quiet) {
     if (triedAutoplay) return;
     triedAutoplay = true;
-    arriving = true;
-    widget.play();
+    if (!quiet) {
+      arriving = true;
+      widget.play();
+    }
     setTimeout(function () {
       if (playing || userPaused) return;
       var events = ['pointerdown', 'keydown'];
@@ -1246,6 +1282,7 @@
     ui.shuffle.setAttribute('aria-pressed', String(shuffle));
     reshuffle();
     prepare();
+    save();
   });
   var toggledTimer = null;
   ui.mute.addEventListener('click', function () {
@@ -1261,12 +1298,14 @@
       muted = true;
     }
     applyVolume();
+    save();
   });
   ui.volume.addEventListener('input', function () {
     volume = Number(ui.volume.value);
     muted = volume === 0;
     applyVolume();
   });
+  ui.volume.addEventListener('change', save);
 
   // Seeking. The range input under the timeline handles the keyboard
   // (arrow keys, Home, End). Pointers are handled here, on the whole bar:
@@ -1277,6 +1316,8 @@
     seeking = false;
     root.classList.remove('scrubbing');
     if (!widget || !durationMs) return render();
+    keepPlace = false;
+    landed();
     positionMs = ui.seek.value / 1000 * durationMs;
     widget.seekTo(positionMs);
     render();
@@ -1472,6 +1513,8 @@
     // The embed answered this before; now the page owns Now Playing.
     navigator.mediaSession.setActionHandler('seekto', function (details) {
       if (!widget || !durationMs || details.seekTime == null) return;
+      keepPlace = false;
+      landed();
       positionMs = Math.max(0, Math.min(details.seekTime * 1000, durationMs));
       widget.seekTo(positionMs);
       render();
@@ -1479,23 +1522,194 @@
     });
   }
 
-  // The hidden embed, and SoundCloud's Widget API. With Season 1 first,
-  // the page starts on the MP3 player, and this embed is only the pattern
-  // the others are copied from (embedFrame).
   var firstUrl = null;
   seasons.forEach(function (s, i) {
     if (s.shows) counts[i] = s.shows.length;
     else if (!firstUrl) firstUrl = s.url;
   });
+
+  // Resuming. Where the visitor is goes into localStorage, on their device
+  // only: the show (its SoundCloud id, or a Season 1 show's archive.org
+  // page; its season and place in the playlist), how far in, and shuffle,
+  // volume and mute. It's saved every few seconds as the show plays, on
+  // pause, and as the page goes away. On the next visit the page starts
+  // in that show's season, goes to the show and seeks to where it was
+  // (resumeShow), muted until it's there. The arrival's autoplay then
+  // plays it, or the visitor's first click does, as on any visit.
+  // A show that was in its last minute starts the next one instead, and
+  // after a month the place is forgotten (the settings stay).
+  var STORE = 'lgsb-player';
+  var SAVE_EVERY = 5000;
+  var NEAR_END = 60000;
+  var FORGET_AFTER = 30 * 24 * 3600 * 1000;
+  var savedAt = 0;
+
+  function load() {
+    try {
+      var r = JSON.parse(localStorage.getItem(STORE) || 'null');
+      return r && typeof r === 'object' ? r : null;
+    } catch (e) { return null; }
+  }
+
+  // The place is kept as it was while the player isn't on a show of its
+  // own yet: between shows, or on the way to the saved spot, or after a
+  // resume that never got there, until the visitor seeks or moves on.
+  var PLACE = ['season', 'index', 'id', 'at', 'duration', 'saved'];
+  function save() {
+    savedAt = Date.now();
+    var r = { shuffle: shuffle, volume: volume, muted: muted };
+    if (showId && ready && !landing && resumeAt === null && !keepPlace) {
+      r.season = seasons[season].season;
+      r.index = index;
+      r.id = showId;
+      r.at = Math.round(positionMs);
+      r.duration = Math.round(durationMs);
+      r.saved = Date.now();
+    } else {
+      var old = load() || {};
+      PLACE.forEach(function (k) { if (k in old) r[k] = old[k]; });
+    }
+    try { localStorage.setItem(STORE, JSON.stringify(r)); } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) save();
+  });
+  window.addEventListener('pagehide', save);
+
+  // The saved settings, and the show to start on (resume, startSeason).
+  var startSeason = 0;
+  (function restore() {
+    var r = load();
+    if (!r) return;
+    if (typeof r.shuffle === 'boolean') {
+      shuffle = r.shuffle;
+      ui.shuffle.setAttribute('aria-pressed', String(shuffle));
+    }
+    if (typeof r.volume === 'number' && r.volume >= 0 && r.volume <= 100) volume = r.volume;
+    if (typeof r.muted === 'boolean') muted = r.muted;
+    applyVolume();
+    var s = -1;
+    seasons.forEach(function (x, k) { if (x.season === r.season) s = k; });
+    if (s < 0 || typeof r.index !== 'number' || r.index < 0 || !(Date.now() - r.saved < FORGET_AFTER)) return;
+    var i = r.index, id = r.id, at = typeof r.at === 'number' && r.at > 0 ? r.at : 0;
+    if (r.duration && at > r.duration - NEAR_END) {
+      at = 0;
+      id = null;
+      if (++i >= (counts[s] || seasons[s].count || 0)) {
+        s = (s + 1) % seasons.length;
+        i = 0;
+      }
+    }
+    if (!s && !i && at < RESTART_AFTER) return; // where a visit starts anyway
+    resume = { index: i, id: id, at: at };
+    startSeason = s;
+  })();
+
+  // Once the season is ready: find the show (by its id, in case the
+  // playlist has changed; else by its place), go to it, and seek. The MP3
+  // player can seek before it plays; the embed loses a seek sent before
+  // its show moves, so it's sent again as it plays (reached).
+  // A skip or a change of season meanwhile (the visitor's, or after an
+  // error) calls it off (cancelResume): that move owns landing then, and
+  // plays its own show; only the first-click start is still set up here.
+  function resumeShow() {
+    var r = resume;
+    resume = null;
+    resuming = true;
+    arriving = true; // its play counts once the show moves (see autoplay)
+    var abandoned = function () {
+      if (resuming) return false;
+      autoplay(true);
+      return true;
+    };
+    widget.getSounds(function (sounds) {
+      if (abandoned()) return;
+      var n = sounds ? sounds.length : 1, i = -1, at = r.at;
+      if (r.id != null && sounds) {
+        sounds.forEach(function (x, k) { if (x && x.id === r.id) i = k; });
+      }
+      if (i < 0) {
+        i = Math.max(0, Math.min(r.index, n - 1));
+        // Another show in its place now: play that one from the start.
+        if (r.id != null && sounds && sounds[i] && sounds[i].id != null) at = 0;
+      }
+      index = i;
+      if (i > 0 || seasons[season].shows) widget.skip(i);
+      if (at > RESTART_AFTER) {
+        resumeAt = at;
+        resumeTries = 0;
+        resumeSent = Date.now();
+        positionMs = at;
+        applyVolume();
+        widget.seekTo(at);
+      }
+      var tries = 0;
+      (function settle() {
+        widget.getCurrentSound(function (sound) {
+          if (abandoned()) return;
+          if ((!sound || !sound.title) && ++tries < 25) {
+            setTimeout(settle, 200);
+            return;
+          }
+          resuming = false;
+          landing = false;
+          refreshSound();
+          render();
+          autoplay();
+        });
+      })();
+    });
+  }
+
+  // The resumed show is playing at ms: there yet? If not, ask again, at
+  // most once a second, and after a few tries play on from where it is,
+  // keeping the saved place for the next visit (keepPlace).
+  function reached(ms) {
+    if (Math.abs(ms - resumeAt) < 3000) {
+      landed();
+      return true;
+    }
+    if (resumeTries >= 8) {
+      keepPlace = true;
+      landed();
+      return true;
+    }
+    if (Date.now() - resumeSent > 1000) {
+      resumeTries++;
+      resumeSent = Date.now();
+      widget.seekTo(resumeAt);
+    }
+    return false;
+  }
+
+  // The visitor went to another show: the resume is off, and that show's
+  // place is the one to save.
+  function cancelResume() {
+    resuming = false;
+    keepPlace = false;
+    landed();
+  }
+
+  // The resume is over (there, or the visitor went elsewhere): sound on.
+  function landed() {
+    if (resumeAt === null) return;
+    resumeAt = null;
+    applyVolume();
+  }
+
+  // The hidden embed, and SoundCloud's Widget API. Starting on Season 1,
+  // the page starts on the MP3 player, and this embed is only the pattern
+  // the others are copied from (embedFrame); resuming a later season, it
+  // has that season.
   var iframe = document.createElement('iframe');
   iframe.className = 'player-embed';
   iframe.title = 'SoundCloud';
   iframe.allow = 'autoplay';
   iframe.tabIndex = -1;
   iframe.setAttribute('aria-hidden', 'true');
-  iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(firstUrl || '') +
+  iframe.src = 'https://w.soundcloud.com/player/?url=' + encodeURIComponent(seasons[startSeason].url || firstUrl || '') +
     '&auto_play=false&single_active=false&visual=false&show_artwork=false&show_comments=false&sharing=false&buying=false&download=false';
-  if (!seasons[0].shows) root.appendChild(iframe);
+  if (!seasons[startSeason].shows) root.appendChild(iframe);
 
   var api = document.createElement('script');
   api.src = 'https://w.soundcloud.com/player/api.js';
