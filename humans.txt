@@ -1,0 +1,37 @@
+---
+# The people behind the site (https://humanstxt.org). The date is the day
+# the site was last built.
+layout: null
+---
+/* TEAM */
+
+	Made by: Integral Studios
+
+	Louis Van de Calseyde
+	GitHub: https://github.com/vdclouis
+
+	Arthur Lambillotte
+	Site: https://www.artlambi.be
+
+	Pierre Van der Eecken
+	GitHub: https://github.com/pvde
+
+/* THANKS */
+
+	Laurent Garnier, for every word of it
+	https://www.laurentgarnier.com/
+	https://soundcloud.com/laurent-garnier
+
+	The listeners who recorded Season 1 of It Is What It Is
+	and put it on archive.org
+
+	MixesDB, for Season 1's tracklists
+
+/* SITE */
+
+	Last update: {{ site.time | date: "%Y/%m/%d" }}
+	Language: French
+	Doctype: HTML5
+	Built with: Jekyll, normalize.css, the Web Audio API, SoundCloud's embedded player
+	Hosted on: GitHub Pages
+	Source: https://github.com/vdclouis/LGSB

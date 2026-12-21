@@ -14,6 +14,8 @@
 		{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif %}
 		<!-- The page's one address, for search engines: it also answers at index.html. -->
 		<link rel="canonical" href="{{ public_url }}">
+		<!-- Who made the site (humanstxt.org). -->
+		<link rel="author" type="text/plain" href="{{ public_url }}humans.txt">
 		<!-- What the site is and who it's about, for search engines. -->
 		<script type="application/ld+json">
 		{

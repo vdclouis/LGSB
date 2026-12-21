@@ -32,6 +32,7 @@ itself:
 | `img/blink@2x.png` | The blink's frames: the head's eyes half-closed, then closed |
 | `tools/blink/make.py` | Makes them from `img/tete@2x.png` (not published) |
 | `llms.txt` | A guide to the site for AI agents ([llmstxt.org](https://llmstxt.org)), built from the clip and season lists |
+| `humans.txt` | Who made the site, and who it thanks ([humanstxt.org](https://humanstxt.org)) |
 
 `public_url` in `_config.yml` sets the address used in share links and
 preview images.
