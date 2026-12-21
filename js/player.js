@@ -85,6 +85,8 @@
   var resumeAt = null;   // ms the resumed show seeks to, until it's there
   var resumeTries = 0;
   var resumeSent = 0;
+  var resuming = false;  // resumeShow is on its way to the show
+  var keepPlace = false; // the resume gave up short of the spot: keep it saved
   var afterLoad = null;  // what to do once a newly loaded season is ready
   var pendingMove = null; // next or previous, pressed while it loaded
   var volume = 100;
@@ -558,7 +560,7 @@
     var id = ++jumpId;
     landing = true;
     showId = null;
-    landed();
+    cancelResume();
     // Right after a season loads, the embed is on that season's first
     // show, which nobody has left: a seek would only start it playing.
     if (!loaded) leaveShow();
@@ -647,6 +649,7 @@
   // one in the embed; i = -1 means its last show, 'random' any show.
   function go(s, i) {
     s = (s + seasons.length) % seasons.length;
+    cancelResume();
     landing = true; // also through a season load, until jump plays
     var pick = function (loaded) {
       var n = counts[season] || 1;
@@ -1147,7 +1150,11 @@
     // The embed moves to the next show in a season by itself. After the
     // season's last show, or in shuffle mode, pick the next one here.
     widget.bind(SC.Widget.Events.FINISH, function () {
-      showId = null; // until the next show is read (refreshSound)
+      // Until the next show is read (refreshSound) and moves, the place
+      // would be the next show at the end of this one.
+      showId = null;
+      positionMs = 0;
+      keepPlace = false;
       var wasLast = index >= (counts[season] || 1) - 1;
       if (shuffle || wasLast) next();
       else remember();
@@ -1174,12 +1181,15 @@
   // plays. So this first play only counts once the show moves, at its
   // first progress; otherwise the pause icon flashes on arrival. Any play
   // the visitor asks for counts at once, as before.
+  // quiet: don't play now, only start on that first click (see resumeShow).
   var triedAutoplay = false;
-  function autoplay() {
+  function autoplay(quiet) {
     if (triedAutoplay) return;
     triedAutoplay = true;
-    arriving = true;
-    widget.play();
+    if (!quiet) {
+      arriving = true;
+      widget.play();
+    }
     setTimeout(function () {
       if (playing || userPaused) return;
       var events = ['pointerdown', 'keydown'];
@@ -1306,6 +1316,7 @@
     seeking = false;
     root.classList.remove('scrubbing');
     if (!widget || !durationMs) return render();
+    keepPlace = false;
     landed();
     positionMs = ui.seek.value / 1000 * durationMs;
     widget.seekTo(positionMs);
@@ -1502,6 +1513,7 @@
     // The embed answered this before; now the page owns Now Playing.
     navigator.mediaSession.setActionHandler('seekto', function (details) {
       if (!widget || !durationMs || details.seekTime == null) return;
+      keepPlace = false;
       landed();
       positionMs = Math.max(0, Math.min(details.seekTime * 1000, durationMs));
       widget.seekTo(positionMs);
@@ -1540,12 +1552,13 @@
   }
 
   // The place is kept as it was while the player isn't on a show of its
-  // own yet: between shows, or on the way to the saved spot.
+  // own yet: between shows, or on the way to the saved spot, or after a
+  // resume that never got there, until the visitor seeks or moves on.
   var PLACE = ['season', 'index', 'id', 'at', 'duration', 'saved'];
   function save() {
     savedAt = Date.now();
     var r = { shuffle: shuffle, volume: volume, muted: muted };
-    if (showId && ready && !landing && resumeAt === null) {
+    if (showId && ready && !landing && resumeAt === null && !keepPlace) {
       r.season = seasons[season].season;
       r.index = index;
       r.id = showId;
@@ -1596,14 +1609,17 @@
   // playlist has changed; else by its place), go to it, and seek. The MP3
   // player can seek before it plays; the embed loses a seek sent before
   // its show moves, so it's sent again as it plays (reached).
+  // A skip or a change of season meanwhile (the visitor's, or after an
+  // error) calls it off (cancelResume): that move owns landing then, and
+  // plays its own show; only the first-click start is still set up here.
   function resumeShow() {
-    var r = resume, id = jumpId;
+    var r = resume;
     resume = null;
+    resuming = true;
     arriving = true; // its play counts once the show moves (see autoplay)
     var abandoned = function () {
-      if (id === jumpId) return false;
-      landing = false;
-      if (!triedAutoplay) autoplay();
+      if (resuming) return false;
+      autoplay(true);
       return true;
     };
     widget.getSounds(function (sounds) {
@@ -1635,6 +1651,7 @@
             setTimeout(settle, 200);
             return;
           }
+          resuming = false;
           landing = false;
           refreshSound();
           render();
@@ -1645,9 +1662,15 @@
   }
 
   // The resumed show is playing at ms: there yet? If not, ask again, at
-  // most once a second, and after a few tries play on from where it is.
+  // most once a second, and after a few tries play on from where it is,
+  // keeping the saved place for the next visit (keepPlace).
   function reached(ms) {
-    if (Math.abs(ms - resumeAt) < 3000 || resumeTries >= 8) {
+    if (Math.abs(ms - resumeAt) < 3000) {
+      landed();
+      return true;
+    }
+    if (resumeTries >= 8) {
+      keepPlace = true;
       landed();
       return true;
     }
@@ -1657,6 +1680,14 @@
       widget.seekTo(resumeAt);
     }
     return false;
+  }
+
+  // The visitor went to another show: the resume is off, and that show's
+  // place is the one to save.
+  function cancelResume() {
+    resuming = false;
+    keepPlace = false;
+    landed();
   }
 
   // The resume is over (there, or the visitor went elsewhere): sound on.
