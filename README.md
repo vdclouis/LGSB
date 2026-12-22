@@ -33,6 +33,7 @@ itself:
 | `tools/blink/make.py` | Makes them from `img/tete@2x.png` (not published) |
 | `llms.txt` | A guide to the site for AI agents ([llmstxt.org](https://llmstxt.org)), built from the clip and season lists |
 | `humans.txt` | Who made the site, and who it thanks ([humanstxt.org](https://humanstxt.org)) |
+| `robots.txt` | Lets crawlers in everywhere and points to the two files above. Crawlers only read it at a host's root, so it takes effect once the site has its own domain |
 
 `public_url` in `_config.yml` sets the address used in share links and
 preview images.

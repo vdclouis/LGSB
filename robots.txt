@@ -1,0 +1,17 @@
+---
+# Rules for crawlers (https://www.robotstxt.org). Crawlers only read this
+# file at the root of a host, so it takes effect once the site has a domain
+# of its own; under vdclouis.github.io/LGSB/ they don't look for it.
+layout: null
+---
+{%- assign public_url = site.public_url -%}
+{%- assign last_char = public_url | slice: -1, 1 -%}
+{%- if last_char != '/' %}{% assign public_url = public_url | append: '/' %}{% endif -%}
+# Le Soundboard Laurent Garnier
+# Everything here is open to crawlers.
+#
+# Made by humans: {{ public_url }}humans.txt
+# A guide for AI agents: {{ public_url }}llms.txt
+
+User-agent: *
+Allow: /
