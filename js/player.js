@@ -328,7 +328,7 @@
   // It follows the track only, not the show's name breaks in the player.
   function updateTab() {
     var t = tracks && trackIndex >= 0 ? tracks[trackIndex] : null;
-    keysMetadata(t);
+    keysMetadata();
     if (!window.tabTitle) return;
     var text = t ? (t[2] ? t[1] + ' – ' + t[2] : t[1]) : show.text;
     window.tabTitle.show(playing ? text : null);
@@ -1316,12 +1316,7 @@
     seeking = false;
     root.classList.remove('scrubbing');
     if (!widget || !durationMs) return render();
-    keepPlace = false;
-    landed();
-    positionMs = ui.seek.value / 1000 * durationMs;
-    widget.seekTo(positionMs);
-    render();
-    tellEqualizer({ position: positionMs });
+    seekShow(ui.seek.value / 1000 * durationMs);
   }
 
   ui.seek.addEventListener('input', function () {
@@ -1374,6 +1369,7 @@
     return false;
   }
   function duck() {
+    keysMine(); // on a phone, a clip can take the lock screen
     var now = clipPlaying();
     if (now === ducked) return;
     ducked = now;
@@ -1391,11 +1387,10 @@
   // seconds of silence on a loop: the keys then come here, and do what
   // the player's own buttons do. The system shows what this page says
   // plays (keysMetadata) instead of what the embed says.
-  // The silence is only for a mouse or trackpad, where there are media
-  // keys: on phones a second player might interrupt the show, and it's
-  // untried there. What plays, where it is and the handlers are told to
-  // every system (session): a phone's lock screen shows them for Season 1,
-  // which this page plays itself.
+  // Only with a mouse or trackpad, where there are media keys (keys): on
+  // phones a second player might interrupt the show, and it's untried
+  // there. A phone's lock screen is told what plays too (session), but
+  // only for Season 1, which this page plays itself (see keysMine).
   var session = 'mediaSession' in navigator && 'MediaMetadata' in window;
   var keys = session && window.matchMedia('(pointer: fine)').matches;
   var silence = null;
@@ -1427,7 +1422,8 @@
   // key, the keys stay with the embed (play and pause only), as before.
   var keysWaiting = false;
   function keysPlaying(on) {
-    if (!session) return;
+    if (on) heard = true;
+    if (!keysMine()) return;
     navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
     if (!keys) return;
     if (on) {
@@ -1479,8 +1475,9 @@
 
   // What the system shows: the track and its artist, or the show and
   // Laurent Garnier, as the player does.
-  function keysMetadata(t) {
-    if (!session) return;
+  function keysMetadata() {
+    if (!keysMine()) return;
+    var t = tracks && trackIndex >= 0 ? tracks[trackIndex] : null;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: t ? t[2] || t[1] : show.text,
       artist: t && t[2] ? t[1] : 'Laurent Garnier',
@@ -1493,7 +1490,7 @@
   // Where the show is, else the system would count the silence's ten
   // seconds over and over.
   function keysPosition() {
-    if (!session || !durationMs || !navigator.mediaSession.setPositionState) return;
+    if (!keysMine() || !durationMs || !navigator.mediaSession.setPositionState) return;
     try {
       navigator.mediaSession.setPositionState({
         duration: durationMs / 1000,
@@ -1503,32 +1500,87 @@
     } catch (e) {}
   }
 
-  if (session) {
+  // What the system's controls do.
+  var controls = {
     // Play and pause as a tap on the button does, so the icon answers too.
-    navigator.mediaSession.setActionHandler('play', function () {
-      if (!playing) ui.play.click();
-    });
-    navigator.mediaSession.setActionHandler('pause', function () {
-      if (playing) ui.play.click();
-    });
-    navigator.mediaSession.setActionHandler('previoustrack', function () {
+    play: function () { if (!playing) ui.play.click(); },
+    pause: function () { if (playing) ui.play.click(); },
+    previoustrack: function () {
+      if (stuck(previousSeason())) return restart();
       skip(ui.prev, 'prev', previous);
-    });
-    navigator.mediaSession.setActionHandler('nexttrack', function () {
+    },
+    nexttrack: function () {
+      if (stuck(nextSeason())) return;
       skip(ui.next, 'next', next);
-    });
+    },
     // Dragging the system's position bar seeks as the page's own bar does.
     // The embed answered this before; now the page owns Now Playing.
-    navigator.mediaSession.setActionHandler('seekto', function (details) {
-      if (!widget || !durationMs || details.seekTime == null) return;
-      keepPlace = false;
-      landed();
-      positionMs = Math.max(0, Math.min(details.seekTime * 1000, durationMs));
-      widget.seekTo(positionMs);
-      render();
-      tellEqualizer({ position: positionMs });
-    });
+    seekto: function (details) {
+      if (details.seekTime == null) return;
+      seekShow(details.seekTime * 1000);
+    }
+  };
+
+  function seekShow(ms) {
+    if (!widget || !durationMs) return;
+    keepPlace = false;
+    landed();
+    positionMs = Math.max(0, Math.min(ms, durationMs));
+    widget.seekTo(positionMs);
+    render();
+    tellEqualizer({ position: positionMs });
   }
+  function restart() { seekShow(0); }
+
+  // The season previous and next lead to (as they pick it themselves; in
+  // shuffle, next only picks seasons that can start).
+  function previousSeason() {
+    if (positionMs > RESTART_AFTER) return season;
+    if (shuffle && history.length) return history[history.length - 1][0];
+    return index > 0 ? season : season - 1;
+  }
+  function nextSeason() {
+    return shuffle || index < (counts[season] || 1) - 1 ? season : season + 1;
+  }
+  // On a locked phone a SoundCloud season can't start (see prime): going
+  // there would stop the show and leave silence. So from the lock screen,
+  // previous restarts the show instead, and next does nothing.
+  function stuck(s) {
+    return !keys && !startable((s + seasons.length) % seasons.length);
+  }
+
+  // Is Now Playing this page's to fill in? With media keys, always. On a
+  // phone, only for a Season 1 show, which this page plays itself: the
+  // SoundCloud embed fills it in for its own shows, and its own play
+  // button works there, where one passed on from here may be refused. And
+  // not before the show has played, nor for a clip that plays while it's
+  // paused: that would put the show's name and length on the clip.
+  // When that changes, hand the controls over, or take them back.
+  var mine = false;
+  var heard = false;      // the show has played on this visit
+  function keysMine() {
+    if (!session) return false;
+    var now = keys || (heard && embeds.live === mp3s && (playing || !clipPlaying()));
+    if (now === mine) return mine;
+    mine = now;
+    Object.keys(controls).forEach(function (action) {
+      // A browser throws on an action it doesn't know.
+      try {
+        navigator.mediaSession.setActionHandler(action, mine ? controls[action] : null);
+      } catch (e) {}
+    });
+    if (!mine) {
+      navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
+      try { navigator.mediaSession.setPositionState(); } catch (e) {}
+    } else if (heard) {
+      navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
+      keysMetadata();
+      keysPosition();
+    }
+    return mine;
+  }
+  keysMine();
 
   var firstUrl = null;
   seasons.forEach(function (s, i) {

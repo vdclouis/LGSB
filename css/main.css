@@ -26,13 +26,6 @@
 	}
 }
 
-/* Safari on iOS 26 and later colours the status bar area from the page's
-   own background and ignores the theme-color tag, so the page is orange
-   behind the sidebar and the tiles, which cover it. */
-html {
-	background: var(--orange);
-}
-
 html, body, .container, .site {
 	height: 100%;
 	font-weight: 800;
@@ -883,6 +876,14 @@ aside .head img {
 }
 
 @media only screen and (max-width: 600px) {
+	/* Safari on iOS 26 and later colours the status bar area from the page's
+	   own background and ignores the theme-color tag, so the page is orange
+	   behind the player and the tiles, which cover it. Only here, where the
+	   orange runs across the top: in the wide layout it would show under the
+	   tiles when the sidebar is taller than the window. */
+	html {
+		background: var(--orange);
+	}
 	.site {
 		display: block;
 	}
