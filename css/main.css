@@ -26,6 +26,13 @@
 	}
 }
 
+/* Safari on iOS 26 and later colours the status bar area from the page's
+   own background and ignores the theme-color tag, so the page is orange
+   behind the sidebar and the tiles, which cover it. */
+html {
+	background: var(--orange);
+}
+
 html, body, .container, .site {
 	height: 100%;
 	font-weight: 800;
