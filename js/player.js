@@ -1391,12 +1391,18 @@
   // seconds of silence on a loop: the keys then come here, and do what
   // the player's own buttons do. The system shows what this page says
   // plays (keysMetadata) instead of what the embed says.
-  // Only with a mouse or trackpad, where there are media keys: on phones
-  // a second player might interrupt the show, and it's untried there.
-  var keys = 'mediaSession' in navigator && 'MediaMetadata' in window &&
-    window.matchMedia('(pointer: fine)').matches;
+  // The silence is only for a mouse or trackpad, where there are media
+  // keys: on phones a second player might interrupt the show, and it's
+  // untried there. What plays, where it is and the handlers are told to
+  // every system (session): a phone's lock screen shows them for Season 1,
+  // which this page plays itself.
+  var session = 'mediaSession' in navigator && 'MediaMetadata' in window;
+  var keys = session && window.matchMedia('(pointer: fine)').matches;
   var silence = null;
   var artwork = null;     // the show's square picture on SoundCloud
+  // The site's own square picture (tools/artwork/make.py), for a show
+  // without one: Season 1's, and any SoundCloud show that has none.
+  var ARTWORK = new URL('img/artwork.png', document.baseURI).href;
 
   // Ten seconds of silence as a WAV file: long enough that Chrome counts
   // it as something playing, not a short sound effect.
@@ -1421,6 +1427,8 @@
   // key, the keys stay with the embed (play and pause only), as before.
   var keysWaiting = false;
   function keysPlaying(on) {
+    if (!session) return;
+    navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
     if (!keys) return;
     if (on) {
       if (!silence) {
@@ -1445,7 +1453,6 @@
       if (silence) silence.pause();
       keysHeld = document.hasFocus();
     }
-    navigator.mediaSession.playbackState = on ? 'playing' : 'paused';
   }
 
   // A soundboard clip that starts while the show is paused takes the
@@ -1473,19 +1480,20 @@
   // What the system shows: the track and its artist, or the show and
   // Laurent Garnier, as the player does.
   function keysMetadata(t) {
-    if (!keys) return;
+    if (!session) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: t ? t[2] || t[1] : show.text,
       artist: t && t[2] ? t[1] : 'Laurent Garnier',
       album: show.text,
-      artwork: artwork ? [{ src: artwork, sizes: '500x500' }] : []
+      artwork: artwork ? [{ src: artwork, sizes: '500x500' }]
+        : [{ src: ARTWORK, sizes: '512x512', type: 'image/png' }]
     });
   }
 
   // Where the show is, else the system would count the silence's ten
   // seconds over and over.
   function keysPosition() {
-    if (!keys || !durationMs || !navigator.mediaSession.setPositionState) return;
+    if (!session || !durationMs || !navigator.mediaSession.setPositionState) return;
     try {
       navigator.mediaSession.setPositionState({
         duration: durationMs / 1000,
@@ -1495,7 +1503,7 @@
     } catch (e) {}
   }
 
-  if (keys) {
+  if (session) {
     // Play and pause as a tap on the button does, so the icon answers too.
     navigator.mediaSession.setActionHandler('play', function () {
       if (!playing) ui.play.click();

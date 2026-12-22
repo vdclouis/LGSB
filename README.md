@@ -31,6 +31,8 @@ itself:
 | `tools/og-video/` | Makes them (not published) |
 | `img/blink@2x.png` | The blink's frames: the head's eyes half-closed, then closed |
 | `tools/blink/make.py` | Makes them from `img/tete@2x.png` (not published) |
+| `img/artwork.png` | The square picture on the lock screen and other Now Playing controls, for a show without its own |
+| `tools/artwork/make.py` | Makes it from `img/tete@2x.png` (not published) |
 | `llms.txt` | A guide to the site for AI agents ([llmstxt.org](https://llmstxt.org)), built from the clip and season lists |
 | `humans.txt` | Who made the site, and who it thanks ([humanstxt.org](https://humanstxt.org)) |
 | `robots.txt` | Lets crawlers in everywhere and points to the two files above. Crawlers only read it at a host's root, so it takes effect once the site has its own domain |
